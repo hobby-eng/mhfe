@@ -1485,6 +1485,2264 @@
         "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.12 (5488e0871d46d19a3209988190fa6a653126256f)",
         "dprint 0.63.0"
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "auditId": "AUD-054",
+      "auditNumber": 54,
+      "date": "2026-12-01",
+      "title": "mhfe 0.8.0 candidate after AUD-053's fixes, at 652ea1b",
+      "reviewer": {
+        "name": "Claude Code (the mhfe session) with one independent read-only reviewer",
+        "model": "claude-opus-5-5",
+        "reasoningEffort": null
+      },
+      "verdict": "INCOMPLETE",
+      "verdictReason": "Every AUD-053 finding but one is verified and no finding is release-blocking; the native rows of Linux ARM64, Windows and macOS were not run, and five Low findings are new.",
+      "auditKind": "release",
+      "releasePhase": "candidate",
+      "snapshot": {
+        "commit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+        "tree": "c17c261f809f3478e4f86c994f50df22bf1f6193",
+        "branch": "core-0.4",
+        "workingTree": "clean",
+        "sourceFingerprint": "66a7ff89b7d6b030be5769eee00e98d03c831e2d97982d37e9a58ea07b5ac386",
+        "baseline": "5e5005084900e9ef0d8fe53ca9920af12738c41b",
+        "specification": "4535e3d9e62dd2979b2aee4d2a5233c93d2cc3ef",
+        "startedUtc": "2026-12-01T01:48:47Z",
+        "completedUtc": "2026-12-01T03:11:48Z"
+      },
+      "scope": {
+        "method": "Run after the fixes of AUD-053: the fix diff 5e50050..e6a8815 reviewed line by line, every finding's check repeated, and the mandatory checks it could affect run again",
+        "baseline": "5e5005084900e9ef0d8fe53ca9920af12738c41b",
+        "coverageBoundary": "The fix diff and the code paths it touches; the rest as AUD-053 recorded it."
+      },
+      "procedureHashes": {
+        "FULL_AUDIT_GUIDE_V2.md": "a1d9b30c3b6cbe0cb1bb597652993380b06c65b8bedaef5c82ce23fb73933b44",
+        "AUDIT_STANDARD.md": "fc0fec808b1a36e057603d303bfbac17d52a189a4dc7008608d94497ce8a44b6",
+        "AUDIT_TEMPLATE.md": "c7c7a0ab81398ebe4fcf945b44dc1c5af50d263b13e08c3160570443b3c0a826",
+        "audit-report.schema.json": "49360df3a7e8e39657e10270f76f47bee5a1801f8e76941536415f35c0376fe5",
+        "audit-report-rust.schema.json": "9a3c9114d1d4a2aa0eedb874b73186e583de898d712dcdb009b328287f7c3600",
+        "docs/audits/TARGETS.md": "d76529cab740cbf78a54821cf74712c57eb7435ac3255524e958a54ca4ce36b0"
+      },
+      "checks": [
+        {
+          "name": "asan-tests",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "test",
+            "-j",
+            "4",
+            "--locked",
+            "-Zbuild-std",
+            "--target",
+            "x86_64-unknown-linux-gnu",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:54:53Z",
+          "endedUtc": "2026-12-01T01:57:32Z",
+          "exitCode": 101,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-054-evidence/asan-tests.log",
+          "sha256": "8cb0dd8e78956981b2d67cc9ff803640b353481f1fae3118791fa9eeeda57bc8",
+          "note": "No AddressSanitizer report. Every library test, the integration tests and 122 of 123 program tests passed; the isolated-child test failed because the memory limit leaves the sanitizer nothing to map (AUD-054-BLD001)."
+        },
+        {
+          "name": "audit-fuzz",
+          "command": [
+            "cargo",
+            "audit",
+            "--file",
+            "fuzz/Cargo.lock"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:54:49Z",
+          "endedUtc": "2026-12-01T01:54:50Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/audit-fuzz.log",
+          "sha256": "3d458938704edc6c714a50de9ae95805846d7fad15b7e066bde0d2d897ad01d8",
+          "note": ""
+        },
+        {
+          "name": "audit-root",
+          "command": [
+            "cargo",
+            "audit",
+            "--file",
+            "Cargo.lock"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:54:46Z",
+          "endedUtc": "2026-12-01T01:54:49Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/audit-root.log",
+          "sha256": "1b8435af443b86955babcd05243a10eb9579ba2193690e363774f6ea192b30a4",
+          "note": ""
+        },
+        {
+          "name": "browsers",
+          "command": [
+            "cargo",
+            "xtask",
+            "browsers"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:52:11Z",
+          "endedUtc": "2026-12-01T01:53:10Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/browsers.log",
+          "sha256": "27cff97ae623b065e42953abbe87c17dd6af0ae674a96f83a028c3c2576c0703",
+          "note": ""
+        },
+        {
+          "name": "build-release",
+          "command": [
+            "cargo",
+            "build",
+            "-j",
+            "4",
+            "--locked",
+            "--release",
+            "--bin",
+            "mhfe"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:54:53Z",
+          "endedUtc": "2026-12-01T01:54:53Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/build-release.log",
+          "sha256": "92434e198f27984c035c376ec77a7cf9e6ebdde782f8ccb1336ae3329b66ddb7",
+          "note": ""
+        },
+        {
+          "name": "check-sh",
+          "command": [
+            "scripts/check.sh"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:48:48Z",
+          "endedUtc": "2026-12-01T01:51:55Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/check-sh.log",
+          "sha256": "52987de788b35f23a2cac02a450a39c89fc0df4bd8e130f9c1993abf3a669467",
+          "note": ""
+        },
+        {
+          "name": "clippy-aarch64-apple-darwin",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "aarch64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:52:08Z",
+          "endedUtc": "2026-12-01T01:52:10Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/clippy-aarch64-apple-darwin.log",
+          "sha256": "88a6eb7d333e338a94fcd3f730711171d79bd7362a374dcc37d8ead4889c964a",
+          "note": ""
+        },
+        {
+          "name": "clippy-aarch64-unknown-linux-gnu",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "aarch64-unknown-linux-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:52:04Z",
+          "endedUtc": "2026-12-01T01:52:05Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/clippy-aarch64-unknown-linux-gnu.log",
+          "sha256": "ee1a97e6a516f807fab442f71e785cc64c655f100a46f5288ed826ca037c68bb",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-apple-darwin",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:52:10Z",
+          "endedUtc": "2026-12-01T01:52:11Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/clippy-x86_64-apple-darwin.log",
+          "sha256": "27a17e4f4807f0982ef8f82e247b3a4a772d25c0d928b3c9b54b7a42a8a54762",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-gnu",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-pc-windows-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:52:05Z",
+          "endedUtc": "2026-12-01T01:52:07Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/clippy-x86_64-pc-windows-gnu.log",
+          "sha256": "e5aa0fd510120e9b34d5b941073f9b6c35499fa1d9a8ff42f4b6737c8694194f",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-msvc",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-pc-windows-msvc",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:52:07Z",
+          "endedUtc": "2026-12-01T01:52:08Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/clippy-x86_64-pc-windows-msvc.log",
+          "sha256": "3aff2be42c76d0c3b4a15a1fbc31be3c80e813a9bbad2c3e2efe04b4e919cea0",
+          "note": ""
+        },
+        {
+          "name": "deny-fuzz",
+          "command": [
+            "cargo",
+            "deny",
+            "--locked",
+            "--manifest-path",
+            "fuzz/Cargo.toml",
+            "check",
+            "advisories",
+            "bans",
+            "sources"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:54:52Z",
+          "endedUtc": "2026-12-01T01:54:53Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/deny-fuzz.log",
+          "sha256": "d6346f22dbe33c21e8867bed30953a95c7788fde2a1aeb03bbb4e42c1015bbd2",
+          "note": ""
+        },
+        {
+          "name": "deny-root",
+          "command": [
+            "cargo",
+            "deny",
+            "--locked",
+            "check",
+            "advisories",
+            "bans",
+            "sources"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:54:50Z",
+          "endedUtc": "2026-12-01T01:54:52Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/deny-root.log",
+          "sha256": "4c9d2ed4032a0731bfed59bfdb08031ee5cdcead19efbb31e5abedf8164b60b7",
+          "note": ""
+        },
+        {
+          "name": "environment",
+          "command": [
+            "bash",
+            "-c",
+            "uname -a; rustc -Vv; cargo -V; rustc +nightly-2026-11-13 -V; cargo-fuzz --version; cargo deny --version; cargo audit --version; wasm-bindgen --version; emcc --version | head -1; dprint --version; node --version 2>/dev/null; ulimit -l; nproc; free -m; swapon --show"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:48:47Z",
+          "endedUtc": "2026-12-01T01:48:48Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/environment.log",
+          "sha256": "449e2b3e0cafeeb9edc729a114215273c300b4553b44a1590011f3c6964e820c",
+          "note": ""
+        },
+        {
+          "name": "miri-check_word",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "check_word::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:07:34Z",
+          "endedUtc": "2026-12-01T03:11:29Z",
+          "exitCode": 1,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-054-evidence/miri-check_word.log",
+          "sha256": "8c251df15aac521b08acfef4627624aa69f01db277753bff2bd648b5f77359eb",
+          "note": "Miri stops at secret-protection-core's first Secret (sigfillset, an operation it does not support); the module's tests did not run under Miri."
+        },
+        {
+          "name": "miri-detection",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "detection::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:07:33Z",
+          "endedUtc": "2026-12-01T03:07:34Z",
+          "exitCode": 1,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-054-evidence/miri-detection.log",
+          "sha256": "96af3f470c3c1f8b60817695a05508a433a6eba01910ac322404d23f5d9c2e39",
+          "note": "Miri stops at secret-protection-core's first Secret (sigfillset, an operation it does not support); the module's tests did not run under Miri."
+        },
+        {
+          "name": "miri-eff",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "eff::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:06:43Z",
+          "endedUtc": "2026-12-01T03:07:30Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/miri-eff.log",
+          "sha256": "7b77f1b8b4f606d9e6a9f067076559ee7d79ad172410048a49b95f219575348e",
+          "note": ""
+        },
+        {
+          "name": "miri-new_password",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "new_password::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:11:29Z",
+          "endedUtc": "2026-12-01T03:11:31Z",
+          "exitCode": 1,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-054-evidence/miri-new_password.log",
+          "sha256": "5b0250f4f09fe512cb5a0728834acc3f528b5aabe98925c9b260e81f64e0d304",
+          "note": "Miri stops at secret-protection-core's first Secret (sigfillset, an operation it does not support); the module's tests did not run under Miri."
+        },
+        {
+          "name": "miri-packing",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "packing::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:07:30Z",
+          "endedUtc": "2026-12-01T03:07:32Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/miri-packing.log",
+          "sha256": "850b2185a158bea621105174068f1fa96ff46e6a412a7a023a00a5391c513830",
+          "note": ""
+        },
+        {
+          "name": "miri-random",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "random::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:57:49Z",
+          "endedUtc": "2026-12-01T02:00:29Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/miri-random.log",
+          "sha256": "4cb32ccd4f2d20176b4938273c301116817b5fce36c563622eb895e13d4a7f0e",
+          "note": ""
+        },
+        {
+          "name": "miri-setup",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "setup"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:57:32Z",
+          "endedUtc": "2026-12-01T01:57:32Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/miri-setup.log",
+          "sha256": "5af46ed0a767ee467d5d148b1a0298e79ee015d1b394ec4f0364521a03156c34",
+          "note": ""
+        },
+        {
+          "name": "miri-strength",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "strength::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T02:00:29Z",
+          "endedUtc": "2026-12-01T03:06:42Z",
+          "exitCode": 101,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-054-evidence/miri-strength.log",
+          "sha256": "6b51f8d47dde305de2c9dcaf9f8b1e4c101bd7176ee04b8e4903a9e05db8f1a6",
+          "note": "Harness: 4 tests passed; only_the_first_hundred_characters_are_read asserts a wall-clock time under 5 s, which Miri's interpretation cannot meet (the run took 97 minutes). No undefined behaviour reported."
+        },
+        {
+          "name": "miri-wallet",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "wallet::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:11:31Z",
+          "endedUtc": "2026-12-01T03:11:48Z",
+          "exitCode": 1,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-054-evidence/miri-wallet.log",
+          "sha256": "d62f769e1c89e222853bae800b263c2e8ef83e9b729e1b61849427d61e511aa8",
+          "note": "Miri stops at secret-protection-core's first Secret (sigfillset, an operation it does not support); the module's tests did not run under Miri."
+        },
+        {
+          "name": "miri-word_hints",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "word_hints::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:57:32Z",
+          "endedUtc": "2026-12-01T01:57:49Z",
+          "exitCode": 1,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-054-evidence/miri-word_hints.log",
+          "sha256": "003cd42326f7aee3dfe9076333c313abfb96d3ed1da32793777bac2e4f597bd8",
+          "note": "Harness: all 8 tests passed; Miri then reported the leak of self_check::leak, a test helper that leaks a case on purpose to give it a 'static life. Rerun with -Zmiri-ignore-leaks in AUD-055."
+        },
+        {
+          "name": "package-check",
+          "command": [
+            "cargo",
+            "xtask",
+            "package-check"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:53:10Z",
+          "endedUtc": "2026-12-01T01:54:46Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/package-check.log",
+          "sha256": "fd4f0c1b23d4ea2a925030ffda9c23fc4bfed32c5124c834400bab0a44d81df5",
+          "note": ""
+        },
+        {
+          "name": "procedure-hashes",
+          "command": [
+            "sha256sum",
+            "../.github/audits/FULL_AUDIT_GUIDE_V2.md",
+            "../.github/audits/AUDIT_STANDARD.md",
+            "../.github/audits/AUDIT_TEMPLATE.md",
+            "../.github/audits/audit-report.schema.json",
+            "../.github/audits/audit-report-rust.schema.json",
+            "docs/audits/TARGETS.md"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:48:48Z",
+          "endedUtc": "2026-12-01T01:48:48Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/procedure-hashes.log",
+          "sha256": "ca2ac95212880613e8b18914592f60f270dcae10df27de1b21c53c04d4450139",
+          "note": ""
+        },
+        {
+          "name": "snapshot",
+          "command": [
+            "bash",
+            "-c",
+            "git rev-parse HEAD; git rev-parse HEAD^{tree}; git log -1 --format=\"%H %cI %s\"; git status --porcelain=v1 --untracked-files=all; git ls-files -s | sha256sum"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:48:47Z",
+          "endedUtc": "2026-12-01T01:48:47Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/snapshot.log",
+          "sha256": "66a7ff89b7d6b030be5769eee00e98d03c831e2d97982d37e9a58ea07b5ac386",
+          "note": ""
+        },
+        {
+          "name": "test-release",
+          "command": [
+            "cargo",
+            "test",
+            "-j",
+            "4",
+            "--locked",
+            "--release",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T01:51:55Z",
+          "endedUtc": "2026-12-01T01:52:04Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-054-evidence/test-release.log",
+          "sha256": "28d715c50a6cba08eaf0848697453afba18802101b4a690b080410bca4b00fb0",
+          "note": ""
+        }
+      ],
+      "targetMatrix": [
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "checks": "scripts/check.sh: gates, Clippy, every test, the release build and its terminal suite, the browser build",
+          "evidence": "local: docs/audits/AUD-054-evidence/check-sh.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "release",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "checks": "cargo test --release: every test",
+          "evidence": "local: docs/audits/AUD-054-evidence/test-release.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "aarch64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-054-evidence/clippy-aarch64-unknown-linux-gnu.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-pc-windows-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-054-evidence/clippy-x86_64-pc-windows-gnu.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-pc-windows-msvc",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": false,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-054-evidence/clippy-x86_64-pc-windows-msvc.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "aarch64-apple-darwin",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-054-evidence/clippy-aarch64-apple-darwin.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-apple-darwin",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-054-evidence/clippy-x86_64-apple-darwin.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "wasm32-unknown-unknown",
+          "profile": "release",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "Chrome 155 and Firefox 158 of the workspace",
+          "checks": "cargo xtask browsers, cargo xtask package-check",
+          "evidence": "local: docs/audits/AUD-054-evidence/browsers.log, package-check.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu, fuzzing",
+          "profile": "fuzz (ASan)",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "5e5005084900e9ef0d8fe53ca9920af12738c41b",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native, nightly-2026-11-13, cargo-fuzz 0.13.2",
+          "checks": "AUD-053's four targets × 30 min at 5e50050: the fuzzed library code is the same at 652ea1b, whose library changes are comments and one test",
+          "evidence": "local: docs/audits/AUD-053-evidence/fuzz-*.log"
+        }
+      ],
+      "findings": [
+        {
+          "id": "AUD-054-DOC001",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "Ctrl+\\ and Ctrl+Z are said to stop work on every system; on Windows they do nothing then",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "docs/CLI.md (terminal input and cancellation)",
+            "SECURITY.md (terminal input)"
+          ],
+          "reproduction": "Read protect.rs's Windows path: no handler for these keys; ctrlc takes only Ctrl+C, Ctrl+Break and the console's close.",
+          "expected": "The documents say where each key acts on each system.",
+          "observed": "Both say they stop the tool during work.",
+          "impact": "A Windows user expects a stop that does not come.",
+          "evidence": "Independent review of the fix diff (local: tmp/aud054/reviewer/).",
+          "recommendedFix": "Say: during work on Linux and macOS.",
+          "requiredVerification": "Documentation review.",
+          "relatedFindings": []
+        },
+        {
+          "id": "AUD-054-UI001",
+          "category": "UI",
+          "kind": "finding",
+          "title": "The refusal of a made password after su gives the old advice",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "src/bin/mhfe/made_password.rs (refuse_kind)",
+            "docs/releases/unreleased.md"
+          ],
+          "reproduction": "The fixed program with the terminal node at mode 000, as after su: encrypt --new-password words.",
+          "expected": "The refusal names what to change.",
+          "observed": "It says to run with no output redirected, which is not the cause; the notes say decrypt refuses several passwords, where it offers one.",
+          "impact": "A confusing message; no secret involved.",
+          "evidence": "Independent review; probe logs local in tmp/aud054/reviewer/.",
+          "recommendedFix": "Name the user who opened the terminal; say decrypt takes one password.",
+          "requiredVerification": "Read the message and the notes.",
+          "relatedFindings": []
+        },
+        {
+          "id": "AUD-054-ARC001",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "The test of a made password without a private screen depends on other tests' state",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "src/bin/mhfe/made_password.rs (tests)"
+          ],
+          "reproduction": "Run cargo test at a real terminal, where terminal.rs's leaving_a_private_screen_waits_for_the_drawing_lock briefly enters a real private screen.",
+          "expected": "The test does not depend on what other tests of the process do.",
+          "observed": "It reads the global PRIVATE_SCREEN_ACTIVE and the flow state, so it can fail while another test holds a screen.",
+          "impact": "A spurious failure at a developer's terminal; CI unaffected.",
+          "evidence": "Independent review.",
+          "recommendedFix": "Run it in a child process of its own.",
+          "requiredVerification": "The test passes in its child.",
+          "relatedFindings": []
+        },
+        {
+          "id": "AUD-054-DOC002",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "Leftovers of the documentation fixes",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "src/bin/mhfe/hidden_input.rs (SWITCHING)",
+            "src/bin/mhfe/protect.rs (allow reason)",
+            "docs/releases/unreleased.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "reproduction": "Read.",
+          "expected": "The comment says when SWITCHING is held; the allow reason names every unsafe call; lines keep the 100-column width.",
+          "observed": "SWITCHING is said to be held while the terminal is switched, where it is held around the switch and the restore; the reason omits sigemptyset and _exit; one 113-column line and one short line.",
+          "impact": "Cosmetic.",
+          "evidence": "Independent review.",
+          "recommendedFix": "Correct them.",
+          "requiredVerification": "Review and dprint.",
+          "relatedFindings": []
+        },
+        {
+          "id": "AUD-054-BLD001",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "Under AddressSanitizer the isolated-child test cannot pass: the memory limit leaves the sanitizer nothing to map",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "src/bin/mhfe/protect.rs (memory_limit_mebibytes)",
+            "docs/audits/TARGETS.md"
+          ],
+          "reproduction": "RUSTFLAGS=-Zsanitizer=address cargo +nightly-2026-11-13 test -Zbuild-std --target x86_64-unknown-linux-gnu; then prlimit --data=8GiB on the sanitized test program.",
+          "expected": "The release audit's AddressSanitizer run of the suite, which TARGETS.md requires, can pass, and a failure there means a memory error.",
+          "observed": "The child of the_empty_network_is_entered_before_the_startup_checks_start_threads stops in its Argon2 check at start. A sanitized process holds about 15 TB of VmData for its shadow memory; secret-protection-core's limit_memory sets RLIMIT_DATA to the free memory plus 256 MiB, after which no private writable mapping, such as a thread's stack, succeeds. The sanitized program does not even start under an 8 GiB RLIMIT_DATA.",
+          "impact": "The required run fails for the instrumentation, and a real error would stand among expected failures.",
+          "evidence": "local: docs/audits/AUD-054-evidence/asan-tests.log (no 'ERROR: AddressSanitizer'); the prlimit run is quoted here: 'ReserveShadowMemoryRange failed … Perhaps you're using ulimit -v or ulimit -d'.",
+          "recommendedFix": "Leave the limit out in a test build when a documented variable is set, and document the command in TARGETS.md.",
+          "requiredVerification": "The documented command passes on Linux x86-64.",
+          "relatedFindings": []
+        }
+      ],
+      "observations": [],
+      "grants": [
+        {
+          "location": "src/bin/mhfe/protect.rs (enter, private_screen_possible)",
+          "grant": "The prepared terminal of the private screen",
+          "purpose": "Enter the private screen after isolation.",
+          "admits": "Nothing beyond AUD-053's list; a refused preparation now turns the private screen off for the command.",
+          "narrowestForm": "As is.",
+          "whyNoNarrower": "As AUD-053.",
+          "order": "close_inherited, prepare, isolation.",
+          "findingId": null
+        }
+      ],
+      "remediation": [
+        {
+          "id": "AUD-052-SEC001",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Completed by AUD-053-SEC002's fix: a panic in the end's own messages no longer waits for either lock its thread holds; hang-up probes at 652ea1b end the tool."
+        },
+        {
+          "id": "AUD-053-SEC001",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Probes on the 652ea1b program: the scroll screen appears after recovery, Enter, Ctrl+C and a hang-up end the tool (exit 130 in 0.25 s for the hang-up); the test of draw fails against the old code in debug and release builds."
+        },
+        {
+          "id": "AUD-053-SEC002",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Hang-up probes at 'Write it down now': exit 130 in 0.25–0.5 s, the screen left and the summary written; test an_end_on_the_switching_thread_does_not_wait_for_its_own_lock."
+        },
+        {
+          "id": "AUD-053-SEC003",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "With the terminal node at mode 000 (as after su), encrypt --new-password words is refused before anything is asked and decrypt offers one password and writes no alternate-screen switch; the control run enters the screen."
+        },
+        {
+          "id": "AUD-053-SEC004",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Source review: the prompt's restore holds the switching lock; drawing comes before switching on every path, and spc's restore cannot panic."
+        },
+        {
+          "id": "AUD-053-UI001",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Source review: can_run asks the console for control sequences; Unix unchanged. Not run on Windows (no CI)."
+        },
+        {
+          "id": "AUD-053-UI002",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Probe with TERM=dumb: the container shown once, no escape sequence; the terminal suite's new case fails on the 5e50050 program."
+        },
+        {
+          "id": "AUD-053-ARC001",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Only the Console, SystemInformation and Foundation features remain; Clippy for both Windows targets."
+        },
+        {
+          "id": "AUD-053-ARC002",
+          "status": "fixed",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": null,
+          "evidence": "The fastest of three runs counts (sets.rs); the release tests passed without load at 652ea1b. Its check under load is AUD-055's."
+        },
+        {
+          "id": "AUD-053-DOC001",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Documentation review against mhfe-core 0.4.0 and spc 0.3.1."
+        },
+        {
+          "id": "AUD-053-DOC002",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Documentation review; the Windows case is AUD-054-DOC001."
+        },
+        {
+          "id": "AUD-053-DOC003",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Documentation review against spc's allocator, which also wipes on realloc."
+        },
+        {
+          "id": "AUD-053-DOC004",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Documentation review against settings.rs."
+        },
+        {
+          "id": "AUD-053-DOC005",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Documentation review."
+        },
+        {
+          "id": "AUD-053-DOC006",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Documentation review against Cargo.lock (one copy of spc 0.3.1)."
+        },
+        {
+          "id": "AUD-053-DOC007",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Documentation review."
+        },
+        {
+          "id": "AUD-053-DOC008",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "evidence": "Its items are fixed; the fix left leftovers of its own, AUD-054-DOC002."
+        },
+        {
+          "id": "AUD-054-DOC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original reproduction."
+        },
+        {
+          "id": "AUD-054-UI001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original reproduction."
+        },
+        {
+          "id": "AUD-054-ARC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original reproduction."
+        },
+        {
+          "id": "AUD-054-DOC002",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original reproduction."
+        },
+        {
+          "id": "AUD-054-BLD001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original reproduction."
+        }
+      ],
+      "limitations": [
+        "No CI: the native rows of Linux ARM64, Windows and macOS were linted, not run.",
+        "One independent reviewer of the fix diff 5e50050..e6a8815, of the same model; the session that wrote the fixes coordinated.",
+        "Fuzzing was not repeated: the fuzzed library code is unchanged since AUD-053's 30-minute runs.",
+        "Miri reaches only the modules that make no Secret; secret-protection-core's signal-mask calls stop the rest."
+      ],
+      "coverageLedger": [
+        {
+          "checkId": "CHECK-SEC-005",
+          "group": "Secret lifecycle and exceptional paths",
+          "outcome": "passed",
+          "evidence": "AUD-053-SEC001 to SEC004 verified by probes and source review."
+        },
+        {
+          "checkId": "CHECK-SEC-008",
+          "group": "Grants and mechanisms",
+          "outcome": "passed",
+          "evidence": "The private screen's preparation now fails closed; grants as listed under AUD-053."
+        },
+        {
+          "checkId": "CHECK-API-001",
+          "group": "Dependency call contracts",
+          "outcome": "passed",
+          "evidence": "HiddenInput::restore under the switching lock; PrivateScreen::prepare's refusal recorded and honoured."
+        },
+        {
+          "checkId": "CHECK-API-002",
+          "group": "Async state and cancellation",
+          "outcome": "passed",
+          "evidence": "Lock order DRAWING then SWITCHING on every path, including panic paths inside both guards."
+        },
+        {
+          "checkId": "CHECK-API-005",
+          "group": "Platform fallbacks and boundaries",
+          "outcome": "failed",
+          "evidence": "AUD-054-DOC001 (Windows keys); Windows and macOS not run."
+        },
+        {
+          "checkId": "CHECK-UI-002",
+          "group": "Navigation",
+          "outcome": "passed",
+          "evidence": "AUD-053-UI001 fixed by source."
+        },
+        {
+          "checkId": "CHECK-UI-003",
+          "group": "Secret visibility",
+          "outcome": "failed",
+          "evidence": "AUD-054-UI001 (message); AUD-053-SEC003 and UI002 verified."
+        },
+        {
+          "checkId": "CHECK-BLD-001",
+          "group": "Manifest and features",
+          "outcome": "passed",
+          "evidence": "AUD-053-ARC001 verified."
+        },
+        {
+          "checkId": "CHECK-BLD-003",
+          "group": "Lockfiles, provenance, licences",
+          "outcome": "passed",
+          "evidence": "cargo audit and cargo deny on both lockfiles at 652ea1b."
+        },
+        {
+          "checkId": "CHECK-BLD-006",
+          "group": "Every target linked and run",
+          "outcome": "not-run",
+          "evidence": "Linux x86-64 and wasm32 ran; the other native rows need CI."
+        },
+        {
+          "checkId": "CHECK-BLD-007",
+          "group": "Dynamic analysis minimum",
+          "outcome": "failed",
+          "evidence": "AddressSanitizer: no report, one test cannot run under it (AUD-054-BLD001); Miri: random, eff and packing pass, word_hints passes but for an intended leak, strength's timing test cannot pass under Miri, four modules stop at spc's first Secret; fuzzing as AUD-053."
+        },
+        {
+          "checkId": "CHECK-ARC-003",
+          "group": "Comments and test fidelity",
+          "outcome": "failed",
+          "evidence": "AUD-054-ARC001."
+        },
+        {
+          "checkId": "CHECK-DOC-001",
+          "group": "Capability and safety descriptions",
+          "outcome": "failed",
+          "evidence": "AUD-054-DOC001, DOC002."
+        },
+        {
+          "checkId": "Other CHECK-* items",
+          "group": "—",
+          "outcome": "not-run",
+          "evidence": "Unaffected by the fix diff; as AUD-053 recorded them."
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "auditId": "AUD-055",
+      "auditNumber": 55,
+      "date": "2026-12-01",
+      "title": "mhfe 0.8.0 candidate after AUD-054's fixes, at 08cdf6b",
+      "reviewer": {
+        "name": "Claude Code (the mhfe session) with one independent read-only reviewer",
+        "model": "claude-opus-5-5",
+        "reasoningEffort": null
+      },
+      "verdict": "INCOMPLETE",
+      "verdictReason": "AUD-054's findings are verified but its BLD001, completed by one new Low finding; AddressSanitizer passes the whole suite; the native rows of Linux ARM64, Windows and macOS were not run.",
+      "auditKind": "release",
+      "releasePhase": "candidate",
+      "snapshot": {
+        "commit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+        "tree": "5d8985689f049e3b8ce74e3782f0055676190ab4",
+        "branch": "core-0.4",
+        "workingTree": "clean",
+        "sourceFingerprint": "5489b4de8b5c78ac1a463cfd5d57e29f1e5c93f64f10e4464b5bd1e30f182b82",
+        "baseline": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+        "specification": "4535e3d9e62dd2979b2aee4d2a5233c93d2cc3ef",
+        "startedUtc": "2026-12-01T03:13:04Z",
+        "completedUtc": "2026-12-01T03:21:30Z"
+      },
+      "scope": {
+        "method": "Run after the fixes of AUD-054: the fix diff 652ea1b..08cdf6b reviewed line by line, every finding's check repeated, and the mandatory checks it could affect run again, AddressSanitizer on the whole suite among them",
+        "baseline": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+        "coverageBoundary": "The fix diff and what it touches; the rest as AUD-053 and AUD-054 recorded it."
+      },
+      "procedureHashes": {
+        "FULL_AUDIT_GUIDE_V2.md": "a1d9b30c3b6cbe0cb1bb597652993380b06c65b8bedaef5c82ce23fb73933b44",
+        "AUDIT_STANDARD.md": "fc0fec808b1a36e057603d303bfbac17d52a189a4dc7008608d94497ce8a44b6",
+        "AUDIT_TEMPLATE.md": "c7c7a0ab81398ebe4fcf945b44dc1c5af50d263b13e08c3160570443b3c0a826",
+        "audit-report.schema.json": "49360df3a7e8e39657e10270f76f47bee5a1801f8e76941536415f35c0376fe5",
+        "audit-report-rust.schema.json": "9a3c9114d1d4a2aa0eedb874b73186e583de898d712dcdb009b328287f7c3600",
+        "docs/audits/TARGETS.md": "d76529cab740cbf78a54821cf74712c57eb7435ac3255524e958a54ca4ce36b0"
+      },
+      "checks": [
+        {
+          "name": "asan-tests",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "test",
+            "-j",
+            "4",
+            "--locked",
+            "-Zbuild-std",
+            "--target",
+            "x86_64-unknown-linux-gnu",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:55Z",
+          "endedUtc": "2026-12-01T03:20:30Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/asan-tests.log",
+          "sha256": "3f3027a10ebd2be9d4509c00ac4af1b02c9098467a2d3f8df4f9ad6dda5a9893",
+          "note": ""
+        },
+        {
+          "name": "audit-fuzz",
+          "command": [
+            "cargo",
+            "audit",
+            "--file",
+            "fuzz/Cargo.lock"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:50Z",
+          "endedUtc": "2026-12-01T03:17:52Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/audit-fuzz.log",
+          "sha256": "3d458938704edc6c714a50de9ae95805846d7fad15b7e066bde0d2d897ad01d8",
+          "note": ""
+        },
+        {
+          "name": "audit-root",
+          "command": [
+            "cargo",
+            "audit",
+            "--file",
+            "Cargo.lock"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:48Z",
+          "endedUtc": "2026-12-01T03:17:50Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/audit-root.log",
+          "sha256": "1b8435af443b86955babcd05243a10eb9579ba2193690e363774f6ea192b30a4",
+          "note": ""
+        },
+        {
+          "name": "budget-under-load",
+          "command": [
+            "bash",
+            "-c",
+            "uptime; for i in 1 2 3 4 5; do cargo test -j 2 --locked --release --lib the_startup_set_stays_within_its_budget -- --nocapture 2>&1 | grep -E \"startup set |test result\" || exit 1; uptime; done"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:19:25Z",
+          "endedUtc": "2026-12-01T03:19:28Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/budget-under-load.log",
+          "sha256": "057034b120be79392cb2abf6caca2b0ad5a3bf24fac5396fab6d5d20e2ff09ef",
+          "note": ""
+        },
+        {
+          "name": "check-sh",
+          "command": [
+            "scripts/check.sh"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:13:05Z",
+          "endedUtc": "2026-12-01T03:16:49Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/check-sh.log",
+          "sha256": "6c81d3baffd321efddd3238f9167fde7e6376cb5f805803c0148f4d9b2c3bee6",
+          "note": ""
+        },
+        {
+          "name": "clippy-aarch64-apple-darwin",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "aarch64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:46Z",
+          "endedUtc": "2026-12-01T03:17:47Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/clippy-aarch64-apple-darwin.log",
+          "sha256": "0e6cf8bea1e147c66594689fbbd258f279f18854749f288e448748c3d7fa4207",
+          "note": ""
+        },
+        {
+          "name": "clippy-aarch64-unknown-linux-gnu",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "aarch64-unknown-linux-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:41Z",
+          "endedUtc": "2026-12-01T03:17:43Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/clippy-aarch64-unknown-linux-gnu.log",
+          "sha256": "30d7f63b3ab6d53329faf54b03d67df01cda31f72a1b0c36c3acac0b2398a38d",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-apple-darwin",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:47Z",
+          "endedUtc": "2026-12-01T03:17:48Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/clippy-x86_64-apple-darwin.log",
+          "sha256": "5eebf4f4d8b58af5f12b95852f9031a2a83f3d10701791a3ddcafff98bb17849",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-gnu",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-pc-windows-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:43Z",
+          "endedUtc": "2026-12-01T03:17:45Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/clippy-x86_64-pc-windows-gnu.log",
+          "sha256": "4b2bb8b6e002d10e41d32fd3dd3379be7f8d3717ce3e443b1260e3bd7e094857",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-msvc",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-pc-windows-msvc",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:45Z",
+          "endedUtc": "2026-12-01T03:17:46Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/clippy-x86_64-pc-windows-msvc.log",
+          "sha256": "93f8da86cda7d6a1596bf741c8e25bf618d8ef8df8152b2ecaa408afdecca7af",
+          "note": ""
+        },
+        {
+          "name": "deny-fuzz",
+          "command": [
+            "cargo",
+            "deny",
+            "--locked",
+            "--manifest-path",
+            "fuzz/Cargo.toml",
+            "check",
+            "advisories",
+            "bans",
+            "sources"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:53Z",
+          "endedUtc": "2026-12-01T03:17:55Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/deny-fuzz.log",
+          "sha256": "33c2450e080a434af5db31aaf723615220e6b5ec7f62e0116808f87c53ab3b2a",
+          "note": ""
+        },
+        {
+          "name": "deny-root",
+          "command": [
+            "cargo",
+            "deny",
+            "--locked",
+            "check",
+            "advisories",
+            "bans",
+            "sources"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:17:52Z",
+          "endedUtc": "2026-12-01T03:17:53Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/deny-root.log",
+          "sha256": "485b80aea6cee6b07ec6878d300b5dfcf7f44d3be9daad6b6cfd767e70e93246",
+          "note": ""
+        },
+        {
+          "name": "environment",
+          "command": [
+            "bash",
+            "-c",
+            "uname -a; rustc -Vv; cargo -V; rustc +nightly-2026-11-13 -V; cargo-fuzz --version; cargo deny --version; cargo audit --version; wasm-bindgen --version; emcc --version | head -1; dprint --version; node --version 2>/dev/null; ulimit -l; nproc; free -m; swapon --show"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:13:04Z",
+          "endedUtc": "2026-12-01T03:13:05Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/environment.log",
+          "sha256": "3f4acda201a3c0a2cd6380e57c082bd563e59fdeb73c159c4174b35c76831d28",
+          "note": ""
+        },
+        {
+          "name": "miri-word_hints",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "miri",
+            "test",
+            "--locked",
+            "--lib",
+            "--",
+            "word_hints::"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:20:30Z",
+          "endedUtc": "2026-12-01T03:20:38Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/miri-word_hints.log",
+          "sha256": "5a4b5396320e95e270782e73418a6893f4b18c08bec3c0ca6d6a45dc58061489",
+          "note": ""
+        },
+        {
+          "name": "procedure-hashes",
+          "command": [
+            "sha256sum",
+            "../.github/audits/FULL_AUDIT_GUIDE_V2.md",
+            "../.github/audits/AUDIT_STANDARD.md",
+            "../.github/audits/AUDIT_TEMPLATE.md",
+            "../.github/audits/audit-report.schema.json",
+            "../.github/audits/audit-report-rust.schema.json",
+            "docs/audits/TARGETS.md"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:13:05Z",
+          "endedUtc": "2026-12-01T03:13:05Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/procedure-hashes.log",
+          "sha256": "bc27c0f6b5f060849c5ef78fe46fb117d8fcc0f5c8ebd6335b929e13a50e6520",
+          "note": ""
+        },
+        {
+          "name": "snapshot",
+          "command": [
+            "bash",
+            "-c",
+            "git rev-parse HEAD; git rev-parse HEAD^{tree}; git log -1 --format=\"%H %cI %s\"; git status --porcelain=v1 --untracked-files=all; git ls-files -s | sha256sum"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:13:04Z",
+          "endedUtc": "2026-12-01T03:13:04Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/snapshot.log",
+          "sha256": "5489b4de8b5c78ac1a463cfd5d57e29f1e5c93f64f10e4464b5bd1e30f182b82",
+          "note": ""
+        },
+        {
+          "name": "test-release",
+          "command": [
+            "cargo",
+            "test",
+            "-j",
+            "4",
+            "--locked",
+            "--release",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:16:49Z",
+          "endedUtc": "2026-12-01T03:17:41Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-055-evidence/test-release.log",
+          "sha256": "1133cc2dd954f5ea9677586ca4065f74c85e873491c5d3953cf9301c1e2e73f2",
+          "note": ""
+        }
+      ],
+      "targetMatrix": [
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "checks": "scripts/check.sh: gates, Clippy, every test, the release build and its terminal suite, the browser build",
+          "evidence": "local: docs/audits/AUD-055-evidence/check-sh.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "release",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "checks": "cargo test --release: every test; the startup budget five times at a load average of 14 on 16 threads, 370–380 ms each",
+          "evidence": "local: docs/audits/AUD-055-evidence/test-release.log, budget-under-load.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug (AddressSanitizer)",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native, nightly-2026-11-13, -Zbuild-std",
+          "checks": "every test: 266 library, 123 program, 3 and 4 integration; no sanitizer report",
+          "evidence": "local: docs/audits/AUD-055-evidence/asan-tests.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "aarch64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-055-evidence/clippy-aarch64-unknown-linux-gnu.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-pc-windows-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-055-evidence/clippy-x86_64-pc-windows-gnu.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-pc-windows-msvc",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": false,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-055-evidence/clippy-x86_64-pc-windows-msvc.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "aarch64-apple-darwin",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-055-evidence/clippy-aarch64-apple-darwin.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-apple-darwin",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-055-evidence/clippy-x86_64-apple-darwin.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "wasm32-unknown-unknown",
+          "profile": "release",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "Chrome 155 and Firefox 158 of the workspace",
+          "checks": "AUD-054's browser checks: no browser code changed since 652ea1b",
+          "evidence": "local: docs/audits/AUD-054-evidence/browsers.log, package-check.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu, fuzzing",
+          "profile": "fuzz (ASan)",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "5e5005084900e9ef0d8fe53ca9920af12738c41b",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native, nightly-2026-11-13, cargo-fuzz 0.13.2",
+          "checks": "AUD-053's four targets × 30 min: the fuzzed library code is unchanged since",
+          "evidence": "local: docs/audits/AUD-053-evidence/fuzz-*.log"
+        }
+      ],
+      "findings": [
+        {
+          "id": "AUD-055-BLD001",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "The AddressSanitizer command in TARGETS.md fails on the doc tests",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "docs/audits/TARGETS.md (Fuzzing and analysis budgets)"
+          ],
+          "reproduction": "Run the command as written: it sets RUSTFLAGS=-Zsanitizer=address but not RUSTDOCFLAGS; the reviewer reproduced the failure on nightly-2026-11-13 with a crate of one doc test (local: tmp/aud055/reviewer/).",
+          "expected": "The documented command is the one that passes.",
+          "observed": "Under -Zbuild-std rustdoc links the doc tests without the sanitizer against the sanitized standard library, and the link fails (undefined __asan_init); the audit scripts set RUSTDOCFLAGS and passed.",
+          "impact": "Whoever copies the command meets failures of the instrumentation, as AUD-054-BLD001 described.",
+          "evidence": "Independent review of the fix diff; doctest-no-rustdocflags.log and doctest-with-rustdocflags.log (local).",
+          "recommendedFix": "Add RUSTDOCFLAGS=-Zsanitizer=address to the command.",
+          "requiredVerification": "The documented command, run as written, passes.",
+          "relatedFindings": [
+            "AUD-054-BLD001"
+          ]
+        }
+      ],
+      "observations": [],
+      "informationalNotes": [
+        "SECURITY.md's 'no such signals' had no clear antecedent; reworded with the fix of AUD-055-BLD001.",
+        "The child-process test of a made password ran only on Linux, where the rest of CI's systems lost it; it runs there in place again with the same fix.",
+        "Miri on word_hints with -Zmiri-ignore-leaks: 8 tests pass; the leak is self_check::leak's, on purpose."
+      ],
+      "grants": [
+        {
+          "location": "src/bin/mhfe/protect.rs (memory_limit_mebibytes)",
+          "grant": "A test-only switch, MHFE_TEST_SANITIZER, that leaves out the memory limit",
+          "purpose": "Let AddressSanitizer run the isolated-child test.",
+          "admits": "Nothing in a shipped program: cfg!(test) removes it, and the release and debug programs built from 08cdf6b do not contain the name (reviewer's check).",
+          "narrowestForm": "Test builds only, one variable.",
+          "whyNoNarrower": "The sanitizer's shadow memory counts as data.",
+          "order": null,
+          "findingId": "AUD-054-BLD001"
+        }
+      ],
+      "remediation": [
+        {
+          "id": "AUD-053-ARC002",
+          "status": "verified",
+          "fixCommit": "e6a881520a7d640db235806ed0bb7cb904b7e3d8",
+          "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "evidence": "cargo test --release passed while AddressSanitizer's run loaded the computer to a load average of 14: the startup set took 370–380 ms in each of five runs."
+        },
+        {
+          "id": "AUD-054-DOC001",
+          "status": "verified",
+          "fixCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "evidence": "docs/CLI.md and SECURITY.md limit the stop during work to Linux and macOS, as protect.rs and the ctrlc handler do; reviewed."
+        },
+        {
+          "id": "AUD-054-UI001",
+          "status": "verified",
+          "fixCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "evidence": "The refusal names the user who opened the terminal; the notes say decrypt takes one password, as decrypt.rs does; the terminal suite's refusal case passed in check.sh."
+        },
+        {
+          "id": "AUD-054-ARC001",
+          "status": "verified",
+          "fixCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "evidence": "The test runs in a child of its own on Linux and requires '1 passed' from it; it passed in check.sh."
+        },
+        {
+          "id": "AUD-054-DOC002",
+          "status": "verified",
+          "fixCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "evidence": "Comment, allow reason (all 14 libc calls of protect.rs) and widths reviewed; dprint passed."
+        },
+        {
+          "id": "AUD-054-BLD001",
+          "status": "fixed",
+          "fixCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "verificationCommit": null,
+          "evidence": "Under the test-only switch the whole suite passed under AddressSanitizer with no report at 08cdf6b (local: AUD-055-evidence/asan-tests.log); the documented command lacked RUSTDOCFLAGS, AUD-055-BLD001."
+        },
+        {
+          "id": "AUD-055-BLD001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Original reproduction."
+        }
+      ],
+      "limitations": [
+        "No CI: the native rows of Linux ARM64, Windows and macOS were linted, not run.",
+        "One independent reviewer of the fix diff, of the same model.",
+        "Fuzzing was not repeated: the fuzzed library code is unchanged since AUD-053."
+      ],
+      "coverageLedger": [
+        {
+          "checkId": "CHECK-API-005",
+          "group": "Platform fallbacks and boundaries",
+          "outcome": "passed",
+          "evidence": "AUD-054-DOC001 verified by source; Windows and macOS not run."
+        },
+        {
+          "checkId": "CHECK-UI-003",
+          "group": "Secret visibility",
+          "outcome": "passed",
+          "evidence": "AUD-054-UI001 verified."
+        },
+        {
+          "checkId": "CHECK-BLD-003",
+          "group": "Lockfiles, provenance, licences",
+          "outcome": "passed",
+          "evidence": "cargo audit and cargo deny on both lockfiles at 08cdf6b."
+        },
+        {
+          "checkId": "CHECK-BLD-006",
+          "group": "Every target linked and run",
+          "outcome": "not-run",
+          "evidence": "Linux x86-64 ran, AddressSanitizer included; the other native rows need CI."
+        },
+        {
+          "checkId": "CHECK-BLD-007",
+          "group": "Dynamic analysis minimum",
+          "outcome": "passed",
+          "evidence": "AddressSanitizer on the whole suite with no report; Miri on the modules it can run; fuzzing as AUD-053."
+        },
+        {
+          "checkId": "CHECK-ARC-003",
+          "group": "Comments and test fidelity",
+          "outcome": "passed",
+          "evidence": "AUD-054-ARC001 and AUD-053-ARC002 verified."
+        },
+        {
+          "checkId": "CHECK-DOC-001",
+          "group": "Capability and safety descriptions",
+          "outcome": "passed",
+          "evidence": "AUD-054-DOC001 and DOC002 verified."
+        },
+        {
+          "checkId": "CHECK-DOC-003",
+          "group": "Audit records",
+          "outcome": "failed",
+          "evidence": "AUD-055-BLD001: the documented sanitizer command."
+        },
+        {
+          "checkId": "Other CHECK-* items",
+          "group": "—",
+          "outcome": "not-run",
+          "evidence": "Unaffected by the fix diff; as AUD-053 and AUD-054 recorded them."
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "auditId": "AUD-056",
+      "auditNumber": 56,
+      "date": "2026-12-01",
+      "title": "mhfe 0.8.0 candidate after AUD-055's fix, at 58c16e8",
+      "reviewer": {
+        "name": "Claude Code (the mhfe session)",
+        "model": "claude-opus-5-5",
+        "reasoningEffort": null
+      },
+      "verdict": "INCOMPLETE",
+      "verdictReason": "Every finding of AUD-053 to AUD-055 is verified and no new one was found; the native rows of Linux ARM64, Windows and macOS were not run, which the release workflow does.",
+      "auditKind": "release",
+      "releasePhase": "candidate",
+      "snapshot": {
+        "commit": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+        "tree": "74ac77e99272efd6f6d44e8be71508a921680579",
+        "branch": "core-0.4",
+        "workingTree": "clean",
+        "sourceFingerprint": "4d2a098a7e48a62fbd55a91de5baccf0edae07c6066a95592ad5176cf827d21b",
+        "baseline": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+        "specification": "4535e3d9e62dd2979b2aee4d2a5233c93d2cc3ef",
+        "startedUtc": "2026-12-01T03:21:47Z",
+        "completedUtc": "2026-12-01T03:28:30Z"
+      },
+      "scope": {
+        "method": "Run after the fix of AUD-055: the fix diff 08cdf6b..58c16e8 (SECURITY.md, docs/audits/TARGETS.md, a test's cfg in src/bin/mhfe/made_password.rs) read line by line, the documented AddressSanitizer command run as written, and the checks the diff could affect run again",
+        "baseline": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+        "coverageBoundary": "The fix diff; the rest as the earlier rounds recorded it."
+      },
+      "procedureHashes": {
+        "FULL_AUDIT_GUIDE_V2.md": "a1d9b30c3b6cbe0cb1bb597652993380b06c65b8bedaef5c82ce23fb73933b44",
+        "AUDIT_STANDARD.md": "fc0fec808b1a36e057603d303bfbac17d52a189a4dc7008608d94497ce8a44b6",
+        "AUDIT_TEMPLATE.md": "c7c7a0ab81398ebe4fcf945b44dc1c5af50d263b13e08c3160570443b3c0a826",
+        "audit-report.schema.json": "49360df3a7e8e39657e10270f76f47bee5a1801f8e76941536415f35c0376fe5",
+        "audit-report-rust.schema.json": "9a3c9114d1d4a2aa0eedb874b73186e583de898d712dcdb009b328287f7c3600",
+        "docs/audits/TARGETS.md": "d76529cab740cbf78a54821cf74712c57eb7435ac3255524e958a54ca4ce36b0"
+      },
+      "checks": [
+        {
+          "name": "asan-documented",
+          "command": [
+            "env",
+            "CARGO_TARGET_DIR=/home/sergio/Documents/bip_tools/tmp/aud054/asan-target",
+            "MHFE_TEST_SANITIZER=1",
+            "ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0",
+            "RUSTFLAGS=-Zsanitizer=address",
+            "RUSTDOCFLAGS=-Zsanitizer=address",
+            "cargo",
+            "+nightly-2026-11-13",
+            "test",
+            "--locked",
+            "-Zbuild-std",
+            "--target",
+            "x86_64-unknown-linux-gnu"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:25:20Z",
+          "endedUtc": "2026-12-01T03:28:09Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/asan-documented.log",
+          "sha256": "1be9ce2c60865367f9534c1fdde1000055cd65049c35f19832167e456e2c19e0",
+          "note": ""
+        },
+        {
+          "name": "check-sh",
+          "command": [
+            "scripts/check.sh"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:21:47Z",
+          "endedUtc": "2026-12-01T03:25:16Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/check-sh.log",
+          "sha256": "24ff8abaf6e6155bf889ec459cc413ce9d8036fc5313275649ea7f7aa7a41bdd",
+          "note": ""
+        },
+        {
+          "name": "clippy-aarch64-apple-darwin",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "aarch64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:25:18Z",
+          "endedUtc": "2026-12-01T03:25:19Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/clippy-aarch64-apple-darwin.log",
+          "sha256": "e6d4d60497082054d468926a0df1f775dc533144139550606638b7626149f259",
+          "note": ""
+        },
+        {
+          "name": "clippy-aarch64-unknown-linux-gnu",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "aarch64-unknown-linux-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:25:16Z",
+          "endedUtc": "2026-12-01T03:25:16Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/clippy-aarch64-unknown-linux-gnu.log",
+          "sha256": "e6d4d60497082054d468926a0df1f775dc533144139550606638b7626149f259",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-apple-darwin",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:25:19Z",
+          "endedUtc": "2026-12-01T03:25:20Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/clippy-x86_64-apple-darwin.log",
+          "sha256": "134190f09b6a476e148cada58ce99ab1193b1fd762fa84c808cd0012c49c9741",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-gnu",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-pc-windows-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:25:16Z",
+          "endedUtc": "2026-12-01T03:25:17Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/clippy-x86_64-pc-windows-gnu.log",
+          "sha256": "550d075ece5a0c12df1532180a9ef05a4a4761a1105d895bc13bfdd535b5e3e3",
+          "note": ""
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-msvc",
+          "command": [
+            "cargo",
+            "clippy",
+            "-j",
+            "4",
+            "--locked",
+            "--all-targets",
+            "--target",
+            "x86_64-pc-windows-msvc",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:25:17Z",
+          "endedUtc": "2026-12-01T03:25:18Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/clippy-x86_64-pc-windows-msvc.log",
+          "sha256": "e7335f0c7b5e9b86e32d7ce991cef5cb69df86f83f3f524ee87b58cce2f5c2bc",
+          "note": ""
+        },
+        {
+          "name": "environment",
+          "command": [
+            "bash",
+            "-c",
+            "uname -a; rustc -Vv; cargo -V; rustc +nightly-2026-11-13 -V; dprint --version; nproc; free -m"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:21:47Z",
+          "endedUtc": "2026-12-01T03:21:47Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/environment.log",
+          "sha256": "a09b99da90f51091132365cc9fc469f4095aa7b2e72570629a47b4630f135fd3",
+          "note": ""
+        },
+        {
+          "name": "procedure-hashes",
+          "command": [
+            "sha256sum",
+            "../.github/audits/FULL_AUDIT_GUIDE_V2.md",
+            "../.github/audits/AUDIT_STANDARD.md",
+            "../.github/audits/AUDIT_TEMPLATE.md",
+            "../.github/audits/audit-report.schema.json",
+            "../.github/audits/audit-report-rust.schema.json",
+            "docs/audits/TARGETS.md"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:21:47Z",
+          "endedUtc": "2026-12-01T03:21:47Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/procedure-hashes.log",
+          "sha256": "6a304997db055c73bf5be416b72d9376860b7f0e7824f34a74343c5e4abbfea6",
+          "note": ""
+        },
+        {
+          "name": "snapshot",
+          "command": [
+            "bash",
+            "-c",
+            "git rev-parse HEAD; git rev-parse HEAD^{tree}; git log -1 --format=\"%H %cI %s\"; git status --porcelain=v1 --untracked-files=all; git ls-files -s | sha256sum"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T03:21:47Z",
+          "endedUtc": "2026-12-01T03:21:47Z",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-056-evidence/snapshot.log",
+          "sha256": "4d2a098a7e48a62fbd55a91de5baccf0edae07c6066a95592ad5176cf827d21b",
+          "note": ""
+        }
+      ],
+      "targetMatrix": [
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "checks": "scripts/check.sh: gates, Clippy, every test, the release build and its terminal suite, the browser build",
+          "evidence": "local: docs/audits/AUD-056-evidence/check-sh.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "release",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native",
+          "checks": "AUD-055's release tests and budget under load: the program's code is unchanged since 08cdf6b but for a test's cfg",
+          "evidence": "local: docs/audits/AUD-055-evidence/test-release.log, budget-under-load.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug (AddressSanitizer)",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native, nightly-2026-11-13, -Zbuild-std",
+          "checks": "the command of TARGETS.md as written: 266 library, 123 program, 3 integration tests and 4 doc tests; no sanitizer report",
+          "evidence": "local: docs/audits/AUD-056-evidence/asan-documented.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "aarch64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-056-evidence/clippy-aarch64-unknown-linux-gnu.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-pc-windows-gnu",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-056-evidence/clippy-x86_64-pc-windows-gnu.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-pc-windows-msvc",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": false,
+          "revision": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-056-evidence/clippy-x86_64-pc-windows-msvc.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "aarch64-apple-darwin",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-056-evidence/clippy-aarch64-apple-darwin.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-apple-darwin",
+          "profile": "debug",
+          "features": "default; browser-core for wasm32",
+          "environment": "none",
+          "required": true,
+          "revision": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "clippy": "passed",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Clippy only",
+          "evidence": "local: docs/audits/AUD-056-evidence/clippy-x86_64-apple-darwin.log. Not run: the release stays local, so no CI ran the commit."
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "wasm32-unknown-unknown",
+          "profile": "release",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "Chrome 155 and Firefox 158 of the workspace",
+          "checks": "AUD-054's browser checks: no browser code changed since 652ea1b",
+          "evidence": "local: docs/audits/AUD-054-evidence/browsers.log, package-check.log"
+        },
+        {
+          "package": "mhfe-experimental (library mhfe, program mhfe)",
+          "target": "x86_64-unknown-linux-gnu, fuzzing",
+          "profile": "fuzz (ASan)",
+          "features": "default; browser-core for wasm32",
+          "environment": "this laptop, Linux 7.0.0-44 x86-64, glibc",
+          "required": true,
+          "revision": "5e5005084900e9ef0d8fe53ca9920af12738c41b",
+          "clippy": "passed",
+          "link": "passed",
+          "run": "passed",
+          "runner": "native, nightly-2026-11-13, cargo-fuzz 0.13.2",
+          "checks": "AUD-053's four targets × 30 min: the fuzzed library code is unchanged since",
+          "evidence": "local: docs/audits/AUD-053-evidence/fuzz-*.log"
+        }
+      ],
+      "findings": [],
+      "observations": [],
+      "grants": [],
+      "remediation": [
+        {
+          "id": "AUD-054-BLD001",
+          "status": "verified",
+          "fixCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+          "verificationCommit": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "evidence": "The command of TARGETS.md, run as written with MHFE_TEST_SANITIZER=1, passed every test under AddressSanitizer with no report at 58c16e8."
+        },
+        {
+          "id": "AUD-055-BLD001",
+          "status": "verified",
+          "fixCommit": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "verificationCommit": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+          "evidence": "The same run: RUSTDOCFLAGS now in the command, and the 4 doc tests linked and passed."
+        }
+      ],
+      "limitations": [
+        "No CI: the native rows of Linux ARM64, Windows and macOS were linted, not run; the release workflow runs them on the tag.",
+        "The fix diff was reviewed by the session that wrote it, without an independent reviewer: three lines of documentation and a test's cfg, whose effect the checks above show.",
+        "Fuzzing and the browser checks were not repeated: their code is unchanged since AUD-053 and AUD-054."
+      ],
+      "coverageLedger": [
+        {
+          "checkId": "CHECK-BLD-007",
+          "group": "Dynamic analysis minimum",
+          "outcome": "passed",
+          "evidence": "AddressSanitizer by the documented command; Miri and fuzzing as AUD-055 and AUD-053."
+        },
+        {
+          "checkId": "CHECK-DOC-003",
+          "group": "Audit records",
+          "outcome": "passed",
+          "evidence": "AUD-055-BLD001 verified."
+        },
+        {
+          "checkId": "CHECK-BLD-006",
+          "group": "Every target linked and run",
+          "outcome": "not-run",
+          "evidence": "Linux x86-64 ran; the other native rows need CI."
+        },
+        {
+          "checkId": "Other CHECK-* items",
+          "group": "—",
+          "outcome": "not-run",
+          "evidence": "Unaffected by the fix diff, three files of documentation and a test's cfg; as the earlier rounds recorded them."
+        }
+      ]
     }
   ],
   "register": [
@@ -2421,17 +4679,18 @@
     {
       "id": "AUD-052-SEC001",
       "severity": "medium",
-      "status": "fixed",
+      "status": "verified",
       "title": "Terminal write failure can deadlock panic cleanup",
       "foundIn": {
         "auditId": "AUD-052",
         "commit": "e6442602cc8be5d8c0022efcd533a5ac2398dcf3"
       },
       "fixCommits": [
-        "63259b2a924fd0543e0d1b9c38282c570b042098"
+        "63259b2a924fd0543e0d1b9c38282c570b042098",
+        "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "The drawing half holds at 5e50050 (test an_end_on_the_drawing_thread_does_not_wait_for_its_own_lock); the switching lock repeated the pattern, AUD-053-SEC002, whose fix completes this one."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Completed by AUD-053-SEC002's fix: a panic in the end's own messages no longer waits for either lock its thread holds; hang-up probes at 652ea1b end the tool."
     },
     {
       "id": "AUD-052-SEC002",
@@ -2451,7 +4710,7 @@
     {
       "id": "AUD-053-SEC001",
       "severity": "high",
-      "status": "fixed",
+      "status": "verified",
       "title": "mhfe decrypt hangs at its scroll screen with the recovered phrase shown, and no stop ends it",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2460,13 +4719,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Probes on the 652ea1b program: the scroll screen appears after recovery, Enter, Ctrl+C and a hang-up end the tool (exit 130 in 0.25 s for the hang-up); the test of draw fails against the old code in debug and release builds."
     },
     {
       "id": "AUD-053-SEC002",
       "severity": "medium",
-      "status": "fixed",
+      "status": "verified",
       "title": "A terminal closed during a step of a command leaves the tool running with its secrets",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2475,8 +4734,8 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round.",
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Hang-up probes at 'Write it down now': exit 130 in 0.25–0.5 s, the screen left and the summary written; test an_end_on_the_switching_thread_does_not_wait_for_its_own_lock.",
       "relatedIds": [
         "AUD-052-SEC001"
       ]
@@ -2484,7 +4743,7 @@
     {
       "id": "AUD-053-SEC003",
       "severity": "medium",
-      "status": "fixed",
+      "status": "verified",
       "title": "Where the private screen cannot be prepared, a made password and the phrases of several passwords reach the main screen",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2493,13 +4752,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "With the terminal node at mode 000 (as after su), encrypt --new-password words is refused before anything is asked and decrypt offers one password and writes no alternate-screen switch; the control run enters the screen."
     },
     {
       "id": "AUD-053-SEC004",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "A prompt's own restore of the terminal can race a stop and leave the shell without echo",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2508,13 +4767,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Source review: the prompt's restore holds the switching lock; drawing comes before switching on every path, and spc's restore cannot panic."
     },
     {
       "id": "AUD-053-UI001",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "The Windows menu no longer asks the console for control sequences",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2523,13 +4782,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Source review: can_run asks the console for control sequences; Unix unchanged. Not run on Windows (no CI)."
     },
     {
       "id": "AUD-053-UI002",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "On a terminal without control sequences, Backspace in a visible answer writes escape sequences as text",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2538,13 +4797,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Probe with TERM=dumb: the container shown once, no escape sequence; the terminal suite's new case fails on the 5e50050 program."
     },
     {
       "id": "AUD-053-ARC001",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "windows-sys keeps two features that nothing uses any more",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2553,13 +4812,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Only the Console, SystemInformation and Foundation features remain; Clippy for both Windows targets."
     },
     {
       "id": "AUD-053-ARC002",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "The startup budget test fails when other work runs beside it",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2568,13 +4827,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+      "evidence": "cargo test --release passed while AddressSanitizer's run loaded the computer to a load average of 14: the startup set took 370–380 ms in each of five runs."
     },
     {
       "id": "AUD-053-DOC001",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "The documents count and protect the engine's threads wrongly",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2583,13 +4842,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Documentation review against mhfe-core 0.4.0 and spc 0.3.1."
     },
     {
       "id": "AUD-053-DOC002",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "The documents state where Ctrl+\\ and Ctrl+Z stop the tool wrongly",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2598,13 +4857,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Documentation review; the Windows case is AUD-054-DOC001."
     },
     {
       "id": "AUD-053-DOC003",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "API.md and wasm_api.rs describe the stack overwrite and wasm-bindgen's copies as before the wiping allocator",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2613,13 +4872,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Documentation review against spc's allocator, which also wipes on realloc."
     },
     {
       "id": "AUD-053-DOC004",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "The Windows page-file warning is said to come at every reservation",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2628,13 +4887,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Documentation review against settings.rs."
     },
     {
       "id": "AUD-053-DOC005",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "SECURITY.md misdescribes the private screen and the SecretVec buffers",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2643,13 +4902,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Documentation review."
     },
     {
       "id": "AUD-053-DOC006",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "AGENTS.md, DEVELOPMENT.md and Cargo.toml do not name secret-protection-core's part",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2658,13 +4917,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Documentation review against Cargo.lock (one copy of spc 0.3.1)."
     },
     {
       "id": "AUD-053-DOC007",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "The release notes miss a removed function and overstate Ctrl+C's output",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2673,13 +4932,13 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Documentation review."
     },
     {
       "id": "AUD-053-DOC008",
       "severity": "low",
-      "status": "fixed",
+      "status": "verified",
       "title": "Smaller documentation leftovers",
       "foundIn": {
         "auditId": "AUD-053",
@@ -2688,8 +4947,101 @@
       "fixCommits": [
         "e6a881520a7d640db235806ed0bb7cb904b7e3d8"
       ],
-      "verificationCommit": null,
-      "evidence": "Fixed; verification by the next round."
+      "verificationCommit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26",
+      "evidence": "Its items are fixed; the fix left leftovers of its own, AUD-054-DOC002."
+    },
+    {
+      "id": "AUD-054-DOC001",
+      "severity": "low",
+      "status": "verified",
+      "title": "Ctrl+\\ and Ctrl+Z are said to stop work on every system; on Windows they do nothing then",
+      "foundIn": {
+        "auditId": "AUD-054",
+        "commit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26"
+      },
+      "fixCommits": [
+        "08cdf6bb4e7cece00140ebcc8b34723daffd07fa"
+      ],
+      "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+      "evidence": "docs/CLI.md and SECURITY.md limit the stop during work to Linux and macOS, as protect.rs and the ctrlc handler do; reviewed."
+    },
+    {
+      "id": "AUD-054-UI001",
+      "severity": "low",
+      "status": "verified",
+      "title": "The refusal of a made password after su gives the old advice",
+      "foundIn": {
+        "auditId": "AUD-054",
+        "commit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26"
+      },
+      "fixCommits": [
+        "08cdf6bb4e7cece00140ebcc8b34723daffd07fa"
+      ],
+      "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+      "evidence": "The refusal names the user who opened the terminal; the notes say decrypt takes one password, as decrypt.rs does; the terminal suite's refusal case passed in check.sh."
+    },
+    {
+      "id": "AUD-054-ARC001",
+      "severity": "low",
+      "status": "verified",
+      "title": "The test of a made password without a private screen depends on other tests' state",
+      "foundIn": {
+        "auditId": "AUD-054",
+        "commit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26"
+      },
+      "fixCommits": [
+        "08cdf6bb4e7cece00140ebcc8b34723daffd07fa"
+      ],
+      "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+      "evidence": "The test runs in a child of its own on Linux and requires '1 passed' from it; it passed in check.sh."
+    },
+    {
+      "id": "AUD-054-DOC002",
+      "severity": "low",
+      "status": "verified",
+      "title": "Leftovers of the documentation fixes",
+      "foundIn": {
+        "auditId": "AUD-054",
+        "commit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26"
+      },
+      "fixCommits": [
+        "08cdf6bb4e7cece00140ebcc8b34723daffd07fa"
+      ],
+      "verificationCommit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa",
+      "evidence": "Comment, allow reason (all 14 libc calls of protect.rs) and widths reviewed; dprint passed."
+    },
+    {
+      "id": "AUD-054-BLD001",
+      "severity": "low",
+      "status": "verified",
+      "title": "Under AddressSanitizer the isolated-child test cannot pass: the memory limit leaves the sanitizer nothing to map",
+      "foundIn": {
+        "auditId": "AUD-054",
+        "commit": "652ea1b5fc7be354c02f2f865e710a7b9b3eae26"
+      },
+      "fixCommits": [
+        "08cdf6bb4e7cece00140ebcc8b34723daffd07fa"
+      ],
+      "verificationCommit": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+      "evidence": "The command of TARGETS.md, run as written with MHFE_TEST_SANITIZER=1, passed every test under AddressSanitizer with no report at 58c16e8."
+    },
+    {
+      "id": "AUD-055-BLD001",
+      "severity": "low",
+      "status": "verified",
+      "title": "The AddressSanitizer command in TARGETS.md fails on the doc tests",
+      "foundIn": {
+        "auditId": "AUD-055",
+        "commit": "08cdf6bb4e7cece00140ebcc8b34723daffd07fa"
+      },
+      "fixCommits": [
+        "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c"
+      ],
+      "verificationCommit": "58c16e80cdbcd0db4376dc2c43f9a6e2413eec5c",
+      "evidence": "The same run: RUSTDOCFLAGS now in the command, and the 4 doc tests linked and passed.",
+      "relatedIds": [
+        "AUD-054-BLD001"
+      ]
     }
   ]
 }
