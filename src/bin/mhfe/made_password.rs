@@ -120,8 +120,8 @@ pub(crate) fn refuse_kind(input: &Input, kind: Option<PasswordKind>) -> Result<(
         )),
         Some(_) if !terminal::can_show_privately(input) => Err(Failure::invalid_input(
             "A password made by MHFE is shown only on a private screen, which this terminal \
-             cannot show: run at a terminal with no output redirected, or type your own with \
-             --new-password own.",
+             cannot show: run at a terminal with no output redirected, as the user who opened it \
+             (not after su), or type your own with --new-password own.",
         )),
         Some(_) => Ok(()),
     }
@@ -257,10 +257,23 @@ mod tests {
         }
     }
 
+    /// Set in the child that [`a_password_made_is_not_shown_without_a_private_screen`] starts.
+    #[cfg(target_os = "linux")]
+    const CHILD: &str = "MHFE_TEST_SHOW_A_MADE_PASSWORD";
+
     /// A password made is never shown on the main screen, even where a private screen was expected
-    /// and could not be entered after all (AUD-053-SEC003).
+    /// and could not be entered after all (AUD-053-SEC003). In a process of its own, where no other
+    /// test has a private screen up (AUD-054-ARC001).
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_password_made_is_not_shown_without_a_private_screen() {
+        if std::env::var_os(CHILD).is_none() {
+            crate::raw_io::child::passes(
+                "made_password::tests::a_password_made_is_not_shown_without_a_private_screen",
+                CHILD,
+            );
+            return;
+        }
         let refused = show(&Input::Script, Operation::Encrypt, "made", "Strong.", false);
         assert_eq!(refused.unwrap_err().message, NOT_PRIVATE);
     }

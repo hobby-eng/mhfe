@@ -389,13 +389,13 @@ Escape closes a finished result screen after you have copied its words. It does 
 while the operation is still running. Keys typed before a prompt or list appears are dropped, so
 they cannot answer it.
 
-| Key or signal                | Effect                                                                                                                       |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Ctrl+C                       | Stop immediately, including inside a cipher round                                                                            |
-| Escape or q at a list        | Cancel the current command                                                                                                   |
-| Ctrl+D at an empty prompt    | Cancel the current command                                                                                                   |
-| SIGTERM or a closed terminal | Stop as for Ctrl+C                                                                                                           |
-| Ctrl+\\ or Ctrl+Z            | Stop as for Ctrl+C during work and at a public answer; input characters at a prompt for a secret or words; ignored in a list |
+| Key or signal                | Effect                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ctrl+C                       | Stop immediately, including inside a cipher round                                                                                                |
+| Escape or q at a list        | Cancel the current command                                                                                                                       |
+| Ctrl+D at an empty prompt    | Cancel the current command                                                                                                                       |
+| SIGTERM or a closed terminal | Stop as for Ctrl+C                                                                                                                               |
+| Ctrl+\\ or Ctrl+Z            | Stop as for Ctrl+C at a public answer, and during work on Linux and macOS; input characters at a prompt for a secret or words; ignored in a list |
 
 Handled cancellation restores terminal settings and leaves the private screen. A standalone
 cancelled command exits with 130. From the menu, Escape, q or Ctrl+D returns to the menu; Ctrl+C

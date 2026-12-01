@@ -34,7 +34,12 @@ Linux.
   release.
 - Ordinary audit: each fuzz target for 5 minutes; Miri on the host for the unit tests that make no
   system call.
-- Release audit: each fuzz target for 30 minutes, and AddressSanitizer on the Linux x86-64 suite.
+- Release audit: each fuzz target for 30 minutes, and AddressSanitizer on the Linux x86-64 suite:
+  `MHFE_TEST_SANITIZER=1 ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0
+  RUSTFLAGS=-Zsanitizer=address cargo +nightly-2026-11-13 test --locked -Zbuild-std --target
+  x86_64-unknown-linux-gnu`, with its own `CARGO_TARGET_DIR`. The variable leaves out a command's
+  memory limit, under which the sanitizer's shadow memory, counted as data, leaves nothing to map;
+  the leak check needs ptrace, which isolation refuses (AUD-054-BLD001).
 
 ## Tests
 

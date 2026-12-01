@@ -56,9 +56,10 @@ pub(crate) use platform::{current as terminal_settings, restore as restore_termi
 /// ended: nothing of either is drawn after the private screen is left.
 static DRAWING: Mutex<()> = Mutex::new(());
 
-/// Held while the terminal is switched for a prompt or list, and by every end of the tool from its
-/// restore until the tool has ended: a switch either comes before that restore, which then puts it
-/// back, or not at all, so that no prompt hides the terminal again after a cancel has restored it.
+/// Held while the terminal is switched for a prompt or list or put back after it, and by every end
+/// of the tool from its restore until the tool has ended: a switch either comes before that
+/// restore, which then puts it back, or not at all, so that no prompt hides the terminal again
+/// after a cancel has restored it.
 static SWITCHING: Mutex<()> = Mutex::new(());
 
 thread_local! {

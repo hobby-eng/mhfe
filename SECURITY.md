@@ -46,7 +46,8 @@ arrives after that goes to whatever reads next.
 
 Terminal settings and the private screen are restored on handled cancellation. SIGTERM and a closed
 terminal stop the tool like Ctrl+C; Ctrl+\\ and Ctrl+Z do so too, except at a prompt for a secret or
-words, where they are characters for validation, and in a list, where they are ignored. The terminal
+words, where they are characters for validation, and in a list, where they are ignored. On Windows,
+whose console has no such signals, they do nothing during work. The terminal
 suite covers input and restoration in a pseudo-terminal on Linux and macOS and a pseudo-console on
 Windows. The menu also restores the terminal after a command crashes or is killed; a standalone
 process killed without cleanup cannot do that itself. See

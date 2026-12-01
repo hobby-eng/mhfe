@@ -92,9 +92,9 @@ lockfiles, the program's and that of `fuzz/`, hold the checksum of that package.
 [secret-protection-core](https://github.com/hobby-eng/secret-protection-core) owns the hidden
 terminal input, the private screen, a script's answers, the swap checks, the closing of inherited
 descriptors, the wiping allocator and `SecretVec`; `Cargo.toml` pins it exactly too, at the version
-mhfe-core uses, so that the program holds one copy. Native
-Argon2 uses RustCrypto's `argon2`; on x86-64 it selects AVX2 at runtime and also works where AVX2 is
-unavailable, including virtual machines that hide it.
+mhfe-core uses, so that the program holds one copy. Native Argon2 uses RustCrypto's `argon2`; on
+x86-64 it selects AVX2 at runtime and also works where AVX2 is unavailable, including virtual
+machines that hide it.
 
 Browser Argon2 uses the unchanged [reference C source](../vendor/phc-winner-argon2.md), compiled to
 WebAssembly. [Third-party notices](../THIRD_PARTY_NOTICES.md) gives the licences shipped in every

@@ -38,11 +38,11 @@ container made with 0.4.0 to 0.7.0 opens as before.
   switches the terminal for every prompt and list and reads the switch back. Keys typed before a
   prompt appears are dropped, and Ctrl+C at a prompt or list no longer drops output, such as a
   private screen's clearing. The private screen is its session, whose terminal a command opens
-  before isolation; where it cannot, as after `su` to another user, a command acts as on a
-  terminal without a private screen, and so refuses a password made by MHFE or several passwords
-  to decrypt with. A script's answer is read one byte at a time. MHFE keeps its line editor, hints
-  and menus; a terminal that carries out no control sequences, such as one with `TERM=dumb`, shows
-  a public answer once Enter is pressed.
+  before isolation; where it cannot, as after `su` to another user, a command acts as on a terminal
+  without a private screen: it refuses a password made by MHFE, and decrypt takes one password. A
+  script's answer is read one byte at a time. MHFE keeps its line editor, hints and menus; a
+  terminal that carries out no control sequences, such as one with `TERM=dumb`, shows a public
+  answer once Enter is pressed.
 - **Freed memory is wiped:** the program and the browser package use secret-protection-core's
   allocator, which wipes every block before freeing it, so copies a library makes of a secret do
   not stay behind.
@@ -56,8 +56,8 @@ container made with 0.4.0 to 0.7.0 opens as before.
 - **Any swap now leads to the scope without swap** on Linux, zram included, and
   secret-protection-core tells encrypted swap apart, dm-crypt also under LVM or RAID.
 - **Windows warns whenever a command reserves Argon2's memory for a secret** that it can reach the
-  page file or an error report, as the threads' stacks always can there. Before, it asked only when the work area
-  was not locked; a question now would stop every script.
+  page file or an error report, as the threads' stacks always can there. Before, it asked only when
+  the work area was not locked; a question now would stop every script.
 - **A password or passphrase that the system has no memory for is refused** instead of ending the
   program (mhfe-core 0.4.0).
 - **A command stops before its first question when other programs could read its memory**: on

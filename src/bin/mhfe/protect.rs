@@ -15,9 +15,10 @@
 
 #![allow(
     unsafe_code,
-    reason = "sigaction, raise, kill, waitid, pipe, read, write, fcntl, fstat, getrlimit, getsid \
-              and getpid are operating-system calls that Rust offers only through unsafe foreign \
-              functions, and secret-protection-core's close_inherited is unsafe"
+    reason = "sigaction, sigemptyset, raise, kill, waitid, pipe, read, write, fcntl, fstat, \
+              getrlimit, getsid, getpid and _exit are operating-system calls that Rust offers only \
+              through unsafe foreign functions, and secret-protection-core's close_inherited is \
+              unsafe"
 )]
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -62,11 +63,19 @@ fn options() -> Options {
 fn memory_limit_mebibytes() -> u16 {
     /// Room for the program beside the work area: its threads' stacks, buffers and the rest.
     const PROGRAM_MIB: u64 = 256;
+    // A test build under AddressSanitizer, whose shadow memory of terabytes counts as data, could
+    // map nothing more under the limit (AUD-054-BLD001). No release build has this switch.
+    if cfg!(test) && std::env::var_os(SANITIZER).is_some() {
+        return 0;
+    }
     mhfe::engine::available_memory_bytes()
         .map(|bytes| bytes / (1 << 20) + PROGRAM_MIB)
         .and_then(|mebibytes| u16::try_from(mebibytes).ok())
         .unwrap_or(0)
 }
+
+/// Set by the documented AddressSanitizer run of the tests (docs/audits/TARGETS.md).
+const SANITIZER: &str = "MHFE_TEST_SANITIZER";
 
 /// Applies what this system offers against a secret leaving the process, for good, and keeps what
 /// reads back as holding. All of it takes a process of one thread (main.rs). Isolation leaves
