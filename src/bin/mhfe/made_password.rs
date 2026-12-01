@@ -262,11 +262,11 @@ mod tests {
     const CHILD: &str = "MHFE_TEST_SHOW_A_MADE_PASSWORD";
 
     /// A password made is never shown on the main screen, even where a private screen was expected
-    /// and could not be entered after all (AUD-053-SEC003). In a process of its own, where no other
-    /// test has a private screen up (AUD-054-ARC001).
-    #[cfg(target_os = "linux")]
+    /// and could not be entered after all (AUD-053-SEC003). On Linux in a process of its own, where
+    /// no other test has a private screen up (AUD-054-ARC001).
     #[test]
     fn a_password_made_is_not_shown_without_a_private_screen() {
+        #[cfg(target_os = "linux")]
         if std::env::var_os(CHILD).is_none() {
             crate::raw_io::child::passes(
                 "made_password::tests::a_password_made_is_not_shown_without_a_private_screen",
