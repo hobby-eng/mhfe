@@ -26,7 +26,7 @@
 # one file, and a page that uses several classes would load and compile that shared code several
 # times. worker.js is the wasm-bindgen glue, the Argon2 bridge, web/worker-runtime.js, each
 # module's operations and web/worker-start.js, one script, as a worker under the tools' CSP may
-# load no other. Needs wasm-bindgen 0.2.129 and Emscripten 6.0.12 (see
+# load no other. Needs wasm-bindgen 0.2.130 and Emscripten 6.0.12 (see
 # scripts/build-argon2-wasm.sh), unless PREBUILT_ARGON2_DIR names a folder with argon2-mt.js and
 # argon2-st.js built by that script.
 set -euo pipefail
@@ -34,7 +34,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
-expected_bindgen="wasm-bindgen 0.2.129"
+expected_bindgen="wasm-bindgen 0.2.130"
 actual_bindgen="$(wasm-bindgen --version)"
 if [[ "$actual_bindgen" != "$expected_bindgen" ]]; then
   echo "Expected $expected_bindgen, found $actual_bindgen" >&2

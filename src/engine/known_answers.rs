@@ -169,10 +169,11 @@ type Call = fn(Argon2Cost, &mut [u8; KEY_BYTES]) -> Result<(), MhfeError>;
 /// The known answers of the native Argon2id engine, which `call` computes.
 ///
 /// At startup ([`NativeArgon2Check`]) a call shaped as MHFE makes it at 1 MiB (four lanes on four
-/// threads, version 1.3, no secret or associated data). About a millisecond. It starts four threads
-/// which end soon after it returns: the command-line tool runs it after a command has entered its
-/// isolation, which needs a process of a single thread and which the threads inherit, and before
-/// the start menu opens, which enters none.
+/// threads, version 1.3, no secret or associated data). About a millisecond. It starts the engine's
+/// threads, the four lanes and on Unix the four that start them, which end soon after it returns:
+/// the command-line tool runs it after a command has entered its isolation, which needs a process
+/// of a single thread and which the threads inherit, and before the start menu opens, which enters
+/// none.
 ///
 /// In the full self-test ([`NativeArgon2SizesCheck`]), the same at 64 and 256 MiB: indexing over
 /// many segments. About a quarter of a second and 256 MiB. A computer that cannot reserve the

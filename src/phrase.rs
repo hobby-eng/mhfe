@@ -2,7 +2,7 @@
 
 use bip39::Language;
 use mhfe_core::{Error, Phrase};
-use zeroize::Zeroizing;
+use secret_protection_core::SecretVec;
 
 use crate::packing::{SHORT_WORD_COUNTS, STATE_WORDS};
 use crate::MhfeError;
@@ -86,19 +86,19 @@ pub(crate) fn counts_text(counts: &[usize]) -> String {
 
 /// The word numbers of `text` as typed, each word completed from four letters in any case, and the
 /// positions, from 0, that are unreadable: `?` or not a word of the list. An unreadable word stands
-/// as 0 until it is repaired or found. The numbers are wiped, and reserved at once, so that no
-/// copy of them is left behind by a growing list.
-pub(crate) fn word_numbers(text: &str) -> (Zeroizing<Vec<u16>>, Vec<usize>) {
-    let mut numbers = Zeroizing::new(Vec::with_capacity(text.split_whitespace().count()));
+/// as 0 until it is repaired or found. The numbers lie in pages of their own, reserved at once and
+/// wiped when dropped (secret-protection-core), so that no copy of them is left behind by a growing
+/// list.
+pub(crate) fn word_numbers(text: &str) -> (SecretVec<u16>, Vec<usize>) {
+    let mut numbers = SecretVec::with_capacity(text.split_whitespace().count());
     let mut unreadable = Vec::new();
     for (position, typed) in text.split_whitespace().enumerate() {
-        match Phrase::read_word(typed).and_then(word_number) {
-            Some(number) => numbers.push(number),
-            None => {
-                numbers.push(0);
-                unreadable.push(position);
-            }
+        let number = Phrase::read_word(typed).and_then(word_number);
+        if number.is_none() {
+            unreadable.push(position);
         }
+        // Room for every word was made above.
+        let _ = numbers.push(number.unwrap_or(0));
     }
     (numbers, unreadable)
 }

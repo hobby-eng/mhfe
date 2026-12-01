@@ -114,6 +114,14 @@ pub mod wallet;
 pub mod wallet_check;
 #[cfg(all(feature = "wasm-bindings", target_arch = "wasm32"))]
 mod wasm_api;
+
+/// The browser package's allocator: every block its module frees is wiped first
+/// (secret-protection-core), so that the copies of a secret that the bindings and libraries make in
+/// the module's memory do not stay behind once freed.
+#[cfg(all(feature = "wasm-bindings", target_arch = "wasm32"))]
+#[global_allocator]
+static ALLOCATOR: secret_protection_core::ZeroingAllocator =
+    secret_protection_core::ZeroingAllocator;
 pub mod word_hints;
 
 pub use container::{

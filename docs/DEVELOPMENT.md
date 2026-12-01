@@ -24,7 +24,7 @@ reproducible Dockerfile) remap the builder's paths in native and WebAssembly out
 `packaging/remap-builder-paths.sh`. They refuse `RUSTFLAGS` and `CARGO_ENCODED_RUSTFLAGS`; use
 target-specific flags instead, such as `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS`.
 
-The browser build uses Emscripten 6.0.12 and wasm-bindgen 0.2.129. See `scripts/build-wasm.sh` and
+The browser build uses Emscripten 6.0.12 and wasm-bindgen 0.2.130. See `scripts/build-wasm.sh` and
 the [browser package layout](BROWSER-PACKAGE.md#modules).
 
 ## Checks
@@ -88,9 +88,13 @@ checkers are maintained in the [specification repository](https://github.com/hob
 
 [mhfe-core](https://github.com/hobby-eng/mhfe_core) owns the cipher, password rules, native Argon2
 and secret-memory protections. `Cargo.toml` pins its release on crates.io exactly, and both
-lockfiles, the program's and that of `fuzz/`, hold the checksum of that package. Native
-Argon2 uses RustCrypto's `argon2`; on x86-64 it selects AVX2 at runtime and also works where AVX2 is
-unavailable, including virtual machines that hide it.
+lockfiles, the program's and that of `fuzz/`, hold the checksum of that package.
+[secret-protection-core](https://github.com/hobby-eng/secret-protection-core) owns the hidden
+terminal input, the private screen, a script's answers, the swap checks, the closing of inherited
+descriptors, the wiping allocator and `SecretVec`; `Cargo.toml` pins it exactly too, at the version
+mhfe-core uses, so that the program holds one copy. Native Argon2 uses RustCrypto's `argon2`; on
+x86-64 it selects AVX2 at runtime and also works where AVX2 is unavailable, including virtual
+machines that hide it.
 
 Browser Argon2 uses the unchanged [reference C source](../vendor/phc-winner-argon2.md), compiled to
 WebAssembly. [Third-party notices](../THIRD_PARTY_NOTICES.md) gives the licences shipped in every

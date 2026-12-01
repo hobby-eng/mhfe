@@ -17,19 +17,6 @@ pub fn available_memory_bytes() -> Option<u64> {
     ffi::available_memory_bytes()
 }
 
-/// Whether no page of this process can reach swap, as its control group forbids it. Only Linux
-/// has such a limit.
-pub fn swap_forbidden() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        super::cgroup::swap_forbidden()
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        false
-    }
-}
-
 /// Checks, without allocating anything, that this build and computer can run `work`: the memory
 /// level is supported and the memory is free.
 /// A program calls it before asking for secrets and reserves the memory after the password is
@@ -49,11 +36,11 @@ pub fn highest_available_level() -> Option<u32> {
         .map(WorkFactor::memory_level)
 }
 
-/// Checks that the computer can run `work`, reserves its memory once and starts the engine's four
-/// threads; every round of the operation then reuses them. A program enters mhfe-core's isolation
-/// first, which the threads inherit from the thread that calls this. Errors: those of
-/// [`check_can_run`], then [`MhfeError::MemoryAllocation`] when the system refuses the memory and
-/// [`MhfeError::Argon2`] when it refuses a thread.
+/// Checks that the computer can run `work`, reserves its memory once and starts the engine's
+/// threads, four lanes and on Unix the four that start them; every round of the operation then
+/// reuses them. A program enters mhfe-core's isolation first, which the threads inherit from the
+/// thread that calls this. Errors: those of [`check_can_run`], then [`MhfeError::MemoryAllocation`]
+/// when the system refuses the memory and [`MhfeError::Argon2`] when it refuses a thread.
 pub fn reserve(work: WorkFactor) -> Result<NativeArgon2, MhfeError> {
     check_can_run(work)?;
     NativeArgon2::new(work.memory_kib()).map_err(|error| error_of(error, memory_bytes(work)))

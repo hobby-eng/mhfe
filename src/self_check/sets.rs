@@ -279,7 +279,9 @@ mod tests {
 
     /// The startup set of the command-line tool stays within its budget: half a second in a release
     /// build, where it takes about 0.3 s. A debug build runs the hashes and the curve arithmetic
-    /// unoptimized, many times slower, so its bound is generous. Run
+    /// unoptimized, many times slower, so its bound is generous. The fastest of three runs counts,
+    /// as other work on the computer, such as fuzzing beside the tests, slows a single run
+    /// (AUD-053-ARC002). Run
     /// `cargo test --release --lib the_startup_set_stays_within_its_budget -- --nocapture` to see
     /// the time of each check.
     #[test]
@@ -290,9 +292,19 @@ mod tests {
         } else {
             Duration::from_millis(500)
         };
-        let (report, total) = timed(native(None), Tier::Startup, "startup set");
-        assert!(report.passed(), "{:?}", report.first_failure());
-        assert!(total < budget, "the startup set took {total:?}");
+        let mut fastest = Duration::MAX;
+        for _ in 0..3 {
+            let (report, total) = timed(native(None), Tier::Startup, "startup set");
+            assert!(report.passed(), "{:?}", report.first_failure());
+            fastest = fastest.min(total);
+            if fastest < budget {
+                break;
+            }
+        }
+        assert!(
+            fastest < budget,
+            "the fastest of three startup sets took {fastest:?}"
+        );
     }
 
     /// The full self-test of the command-line tool, with the operating system's generator. It runs

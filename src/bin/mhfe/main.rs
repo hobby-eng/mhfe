@@ -41,8 +41,16 @@ mod test_tools;
 mod typed_line;
 
 use clap::{Parser, Subcommand};
+use secret_protection_core::ZeroingAllocator;
 
 use crate::exit::Failure;
+
+/// Every block the tool and its libraries free is wiped first (secret-protection-core), so that the
+/// copies of a secret that a library makes in ordinary memory, such as a formatted line, do not
+/// stay behind once freed. What is still held at the end of the process, and copies in registers or
+/// on stacks, are not its to wipe.
+#[global_allocator]
+static ALLOCATOR: ZeroingAllocator = ZeroingAllocator;
 
 #[derive(Parser)]
 #[command(
@@ -285,12 +293,12 @@ fn refusal_of(error: &clap::Error) -> String {
 }
 
 /// Isolates a command, sets what ends it and runs its checks at start, before it reads anything.
-/// The order matters: a process enters its own network namespace only
-/// while it has a single thread, the handler of Ctrl+C has a thread of its own, and the Argon2
-/// check at start runs on four, which inherit the isolation from this thread when mhfe-core's
-/// engine starts them. The handler comes before the checks, which take a moment, so that
-/// a key pressed in them ends the command as it does later. The start menu, which is no command,
-/// isolates nothing and runs the same checks but those of isolation before it opens (menu.rs).
+/// The order matters: a process enters its own network namespace only while it has a single thread,
+/// the handler of Ctrl+C has a thread of its own, and the Argon2 check at start runs on the
+/// engine's threads, which inherit the isolation from this thread when mhfe-core's engine starts
+/// them. The handler comes before the checks, which take a moment, so that a key pressed in them
+/// ends the command as it does later. The start menu, which is no command, isolates nothing and
+/// runs the same checks but those of isolation before it opens (menu.rs).
 fn prepare(command: &Command) -> Result<(), Failure> {
     let (isolated, checks) = isolation_and_checks_of(command);
     // Every command that runs all the checks reads secrets.

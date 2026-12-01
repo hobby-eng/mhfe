@@ -8,7 +8,7 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
-libfuzzer-sys = "=0.4.10"
+libfuzzer-sys = "=0.4.13"
 mhfe = { path = "..", package = "mhfe-experimental" }
 
 # Text read as an address, a derivation path or a master key fingerprint: a refusal or an answer,

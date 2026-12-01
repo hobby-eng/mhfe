@@ -32,8 +32,8 @@ pub(crate) enum Checks {
 }
 
 /// Every check of the tool, in the order a report lists them: the library's parts with the native
-/// Argon2 engine, then the process's own protections. `random` is the generator new passwords and
-/// phrases are drawn from, which only the full self-test tries; at start only scripted sources are
+/// Argon2 engine, then the process's own protections. `random` is the generator new passwords are
+/// drawn from, which only the full self-test tries; at start only scripted sources are
 /// used, so that no draw can wait for the system's generator.
 pub(crate) fn every_part<'a>(random: Option<&'a mut dyn RandomSource>) -> SelfCheck<'a> {
     sets::native(random)

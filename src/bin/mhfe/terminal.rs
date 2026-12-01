@@ -6,17 +6,16 @@
 //! prompts, progress and advice go to standard error, so a result can be piped on without the
 //! messages.
 
-use std::io::{self, IsTerminal, Read, Write};
+use std::io::{self, IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
 use anstream::{eprint, eprintln};
 use mhfe::memory::LockedText;
 use mhfe::word_hints::WordList;
 use mhfe::{ContainerFacts, MhfeError, ENCRYPTION_ROUNDS, ROUNDS};
-use mhfe_core::protect::Secret;
 use mhfe_core::{Password, Suite};
-use zeroize::Zeroizing;
 
 use crate::check_word::{self, Reviewed};
 use crate::choice::{self, Answer, Question};
@@ -56,7 +55,7 @@ pub(crate) enum Input {
     /// missing terminal names it only where it exists (AUD-010).
     Terminal { command_reads_stdin: bool },
     /// A script: one answer per line on standard input, in the order the command documents.
-    Script(raw_io::Stdin),
+    Script,
 }
 
 /// What a refusal of an answer typed at a terminal asks for.
@@ -71,7 +70,7 @@ impl Input {
     /// a person too: a script's lines are echoed and no private screen hides them.
     pub(crate) fn new(from_standard_input: bool) -> Self {
         if from_standard_input && !raw_io::input_is_terminal() {
-            Self::Script(raw_io::Stdin::default())
+            Self::Script
         } else {
             Self::Terminal {
                 command_reads_stdin: true,
@@ -109,7 +108,7 @@ impl Input {
     }
 
     pub(crate) fn is_script(&self) -> bool {
-        matches!(self, Self::Script(_))
+        matches!(self, Self::Script)
     }
 
     /// Reads a secret of free text, such as a BIP39 passphrase: at a terminal, shown as it is
@@ -141,7 +140,7 @@ impl Input {
             Self::Terminal {
                 command_reads_stdin,
             } => read_secret(question, *command_reads_stdin, content),
-            Self::Script(lines) => read_script_line(lines, question),
+            Self::Script => read_script_line(question),
         }
     }
 
@@ -166,18 +165,26 @@ impl Input {
                         *command_reads_stdin,
                     )));
                 }
+                // Through the line editor, shown as typed: the terminal's own line mode would keep
+                // the line in its buffer and on Linux cut it after 4095 bytes. A terminal that
+                // carries out no control sequences, which redraw the line, shows it once Enter is
+                // pressed instead (AUD-053-UI002).
+                let shown = choice::can_run();
                 loop {
-                    style::prompt(prompt);
-                    io::stderr().flush()?;
-                    match asked_again(read_bounded_line(&mut raw_io::Stdin::default()))? {
-                        Some(Some(line)) => return Ok(line),
+                    match asked_again(hidden_input::read_line(prompt, shown, Content::Answer))? {
+                        Some(Some(line)) => {
+                            if !shown {
+                                eprintln!("{}", style::escaped(&line));
+                            }
+                            return Ok(line);
+                        }
                         // Ctrl+D on an empty line: the person closed the input.
                         Some(None) => exit_cancelled(),
                         None => *asked_again_here = true,
                     }
                 }
             }
-            Self::Script(lines) => read_script_line(lines, prompt),
+            Self::Script => read_script_line(prompt),
         }
     }
 
@@ -383,11 +390,12 @@ pub(crate) fn set_unverified_container_shown(shown: bool) {
 }
 
 /// Ctrl+C ends the tool, also in the middle of an Argon2 round that may take hours at a high PIM,
-/// once the lines it writes on the way have reached the terminal. The operating system then discards all of the tool's memory, including the
-/// Argon2 work area and every secret. If a hidden prompt has switched the echo off, the terminal
-/// is restored first, and a private screen is left. Ctrl+\, Ctrl+Z, a closed terminal (SIGHUP) and
-/// SIGTERM end it the same way, so that none leaves a secret on the screen (AUD-015-SEC004). While
-/// a command of the start menu runs, that command stops in this way and says so, not the menu.
+/// once the lines it writes on the way have reached the terminal. The operating system then
+/// discards all of the tool's memory, including the Argon2 work area and every secret. If a hidden
+/// prompt has switched the echo off, the terminal is restored first, and a private screen is left.
+/// Ctrl+\, Ctrl+Z, a closed terminal (SIGHUP) and SIGTERM end it the same way, so that none leaves
+/// a secret on the screen (AUD-015-SEC004). While a command of the start menu runs, that command
+/// stops in this way and says so, not the menu.
 pub(crate) fn stop_on_ctrl_c() {
     let handler = || {
         if !menu::pass_on_stop() {
@@ -416,11 +424,19 @@ pub(crate) fn exit_cancelled() -> ! {
 }
 
 fn end_cancelled() -> ! {
+    // A terminal that has gone, as after SIGHUP, is told nothing more: the summary's and the
+    // messages' own writes would panic there (AUD-052-SEC001, AUD-053-SEC002). On the alternate
+    // screen, under which a summary waits, a carriage return, which adds nothing to a line, tells
+    // first whether the terminal is still there; a terminal that has gone no longer reads back as
+    // one.
+    if on_alternate_screen() && io::stderr().write_all(b"\r").is_err() {
+        leave_private_screen();
+        std::process::exit(exit::CANCELLED);
+    }
     // The summary so far comes first, as when a command ends.
     flow::end_at_exit();
     leave_private_screen();
-    // A terminal that has gone, as after SIGHUP, is told nothing more: the messages' own writes
-    // would panic there (AUD-052-SEC001).
+    // Standard error that has gone otherwise, as a closed pipe.
     if writeln!(anstream::stderr()).is_err() {
         std::process::exit(exit::CANCELLED);
     }
@@ -493,50 +509,31 @@ fn no_terminal_advice(command_reads_stdin: bool) -> &'static str {
     }
 }
 
-fn read_script_line(lines: &mut raw_io::Stdin, prompt: &str) -> Result<LockedText, Failure> {
-    read_bounded_line(lines)?.ok_or_else(|| {
-        Failure::invalid_input(format!(
-            "Standard input ended before this answer: {}",
-            prompt.trim_end_matches([' ', ':'])
-        ))
-    })
-}
-
-/// Reads one line of at most LINE_CAPACITY bytes into a buffer reserved at that size and locked,
-/// without its line break. `None` means that the input had ended. A longer line is refused, and
-/// what was read of it is wiped with the buffer, so the buffer never grows. The line is read one
-/// byte at a time, so that nothing after it is taken from the input and kept elsewhere
-/// (raw_io.rs).
-fn read_bounded_line(reader: &mut impl Read) -> Result<Option<LockedText>, Failure> {
-    // Locked before anything is read into it: a script's line may be a password or a phrase.
-    let mut line = Secret::with_capacity(LINE_CAPACITY);
-    let mut byte = Zeroizing::new([0u8; 1]);
-    while line.as_bytes().len() < LINE_CAPACITY && line.as_bytes().last() != Some(&b'\n') {
-        match reader.read(&mut byte[..]) {
-            Ok(0) => break,
-            Ok(_) => line.push(&byte[..])?,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(Failure::from(error)),
+/// Reads a script's next line, the answer to `prompt`, through secret-protection-core: one byte at
+/// a time straight from the system, so that nothing after it is taken from the input and kept
+/// elsewhere, into a buffer of LINE_CAPACITY bytes reserved and locked before anything is read,
+/// without its line break. A longer line is refused, what was read of it wiped and its rest up to
+/// its line break dropped, so that it does not become the next answer.
+fn read_script_line(prompt: &str) -> Result<LockedText, Failure> {
+    let line = match secret_protection_core::read_secret_line(LINE_CAPACITY) {
+        Ok(Some(line)) => line,
+        Ok(None) => {
+            return Err(Failure::invalid_input(format!(
+                "Standard input ended before this answer: {}",
+                prompt.trim_end_matches([' ', ':'])
+            )))
         }
-    }
-    if line.as_bytes().last() != Some(&b'\n') && line.as_bytes().len() == LINE_CAPACITY {
         // The line break counts towards LINE_CAPACITY, so the answer itself may have one byte
         // less.
-        return Err(answer_too_long(LINE_CAPACITY - 1));
-    }
-    let ended = line.as_bytes().is_empty();
-    strip_line_ending(&mut line);
+        Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
+            return Err(answer_too_long(LINE_CAPACITY - 1))
+        }
+        Err(error) => return Err(Failure::from(error)),
+    };
     note_unlocked(line.is_locked());
-    if ended {
-        return Ok(None);
-    }
     // In the same buffer, under the same lock.
-    match LockedText::from_secret(line) {
-        Some(text) => Ok(Some(text)),
-        None => Err(Failure::invalid_input(
-            "The answer is not valid UTF-8 text.",
-        )),
-    }
+    LockedText::from_secret(line)
+        .ok_or_else(|| Failure::invalid_input("The answer is not valid UTF-8 text."))
 }
 
 /// The refusal of an answer longer than `bytes`, no valid answer being that long.
@@ -544,16 +541,6 @@ pub(crate) fn answer_too_long(bytes: usize) -> Failure {
     Failure::invalid_input(format!(
         "An answer is longer than {bytes} bytes; no valid answer is that long."
     ))
-}
-
-/// Removes only the line break. Spaces are part of a password and are never trimmed.
-fn strip_line_ending(line: &mut Secret) {
-    let line_break = match line.as_bytes() {
-        [.., b'\r', b'\n'] => 2,
-        [.., b'\n'] => 1,
-        _ => 0,
-    };
-    line.truncate(line.as_bytes().len() - line_break);
 }
 
 /// Prints a phrase to standard output. For a person: in a frame, numbered, for comparing with
@@ -614,18 +601,43 @@ fn print_fingerprint(phrase: &str, wallet: Wallet) {
 /// The name `mhfe check --fingerprint` asks for, so that the same number is recognised there.
 const FINGERPRINT_LABEL: &str = "Master key fingerprint";
 
-/// Switches to the terminal's alternate screen, clears it and moves to its top left (xterm
-/// control sequences, also understood by tmux and most terminals).
-const ENTER_ALTERNATE_SCREEN: &str = "\x1b[?1049h\x1b[2J\x1b[H";
 /// Clears the screen and puts the cursor at its top left (VT100 "erase in display" and "home").
 const CLEAR_SCREEN: &str = "\x1b[2J\x1b[H";
-/// Clears the alternate screen, then returns to the main screen with its earlier content. The
-/// clear comes first so that the words also vanish where the alternate screen is not supported,
-/// such as GNU screen without `altscreen on`.
+/// Clears the alternate screen, then returns to the main screen with its earlier content, for a
+/// command of the start menu that ended without leaving it. The clear comes first so that the words
+/// also vanish where the alternate screen is not supported, such as GNU screen without
+/// `altscreen on`.
 const LEAVE_ALTERNATE_SCREEN: &str = "\x1b[2J\x1b[H\x1b[?1049l";
 
 /// Set while secret words are on the alternate screen, so that Ctrl+C can leave it first.
 static PRIVATE_SCREEN_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// secret-protection-core's private screen while it is up, a private screen of this module or the
+/// steps of a command (flow.rs): it is entered, cleared and left under the drawing lock, so that a
+/// cancel, which holds that lock until the tool has ended, finds it whole and leaves it itself.
+static SCREEN: Mutex<Option<secret_protection_core::PrivateScreen>> = Mutex::new(None);
+
+fn screen() -> MutexGuard<'static, Option<secret_protection_core::PrivateScreen>> {
+    // A panic while it was held leaves the screen as it was, up or left.
+    SCREEN
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Enters secret-protection-core's private screen, under the drawing lock the caller holds, which
+/// switches standard error's terminal to its alternate screen and clears it there. False where it
+/// refuses, as where standard error is no terminal, `TERM` is `dumb`, a Windows console carries out
+/// no control sequences, or, after isolation, the terminal was not prepared before it (protect.rs).
+fn enter_screen() -> bool {
+    match secret_protection_core::PrivateScreen::enter() {
+        Ok(entered) => {
+            *screen() = Some(entered);
+            PRIVATE_SCREEN_ACTIVE.store(true, Ordering::SeqCst);
+            true
+        }
+        Err(_) => false,
+    }
+}
 
 /// Whether the tool writes on the alternate screen now, a private screen or the steps of a command.
 pub(crate) fn on_alternate_screen() -> bool {
@@ -680,13 +692,8 @@ impl PrivateScreen {
         }
         let active =
             output_allows && terminal_screen_possible(input) && hidden_input::control_sequences();
-        if active {
-            // Under the lock that a cancel holds until the tool has ended (AUD-051-SEC001).
-            let _drawing = hidden_input::drawing();
-            // Written raw: anstream would drop control sequences when NO_COLOR is set.
-            write_control(ENTER_ALTERNATE_SCREEN);
-            PRIVATE_SCREEN_ACTIVE.store(true, Ordering::SeqCst);
-        }
+        // Under the lock that a cancel holds until the tool has ended (AUD-051-SEC001).
+        let active = active && enter_screen_drawing();
         Self {
             active,
             step: false,
@@ -707,17 +714,20 @@ impl PrivateScreen {
     /// Clears the screen for what comes next, such as another password in its place.
     pub(crate) fn clear(&self) {
         if self.active {
-            write_control(CLEAR_SCREEN);
+            clear_screen();
         }
     }
 }
 
 /// Whether a person at a terminal can be shown a secret on a private screen: standard input,
-/// output and error are the terminal, output and error the same one, and it can switch screens.
-/// A command that must show a phrase only privately refuses otherwise, before anything secret is
-/// asked (AUD-007-SEC001).
+/// output and error are the terminal, output and error the same one, it can switch screens, and
+/// the isolation lets it be entered (protect.rs). A command that must show a phrase only privately
+/// refuses otherwise, before anything secret is asked (AUD-007-SEC001).
 pub(crate) fn can_show_privately(input: &Input) -> bool {
-    output_on_screen() && terminal_screen_possible(input) && hidden_input::control_sequences()
+    output_on_screen()
+        && terminal_screen_possible(input)
+        && hidden_input::control_sequences()
+        && protect::private_screen_possible()
 }
 
 /// Whether what goes to standard output appears on the terminal of standard error, on which the
@@ -726,7 +736,7 @@ pub(crate) fn can_show_privately(input: &Input) -> bool {
 pub(crate) fn output_on_screen() -> bool {
     raw_io::output_is_terminal()
         && io::stderr().is_terminal()
-        && hidden_input::output_on_error_terminal()
+        && secret_protection_core::PrivateScreen::shows_output()
 }
 
 fn terminal_screen_possible(input: &Input) -> bool {
@@ -742,14 +752,16 @@ pub(crate) const WRITE_IT_DOWN: &str = "Write it down now: Enter or Escape clear
 /// draw or recovery, so that a stray one cannot clear the screen too early.
 pub(crate) fn wait_to_leave() -> Result<(), Failure> {
     // Keys pressed during the work before this screen wait in the terminal, and one of them would
-    // end the wait at once. Restoring the terminal discards them.
-    hidden_input::with_keys(|_| Ok(()))?;
-    eprintln!();
-    style::warn_here(WRITE_IT_DOWN, "");
-    hidden_input::with_keys(|next_key| loop {
-        match next_key()? {
-            hidden_input::Key::Enter | hidden_input::Key::Quit => return Ok(()),
-            _ => continue,
+    // end the wait at once: switching the terminal drops them. The request comes after the switch,
+    // so that a key pressed as soon as it shows is read.
+    hidden_input::with_keys(|next_key| {
+        eprintln!();
+        style::warn_here(WRITE_IT_DOWN, "");
+        loop {
+            match next_key()? {
+                hidden_input::Key::Enter | hidden_input::Key::Quit => return Ok(()),
+                _ => continue,
+            }
         }
     })
 }
@@ -806,7 +818,7 @@ impl Drop for PrivateScreen {
         // only once it is (AUD-051-SEC001).
         let _drawing = hidden_input::drawing();
         if self.step {
-            write_control(CLEAR_SCREEN);
+            clear_screen_drawing();
         } else if self.active {
             leave_private_screen();
         }
@@ -819,10 +831,13 @@ pub(crate) fn enter_steps(input: &Input) -> bool {
     if PRIVATE_SCREEN_ACTIVE.load(Ordering::SeqCst) || !can_show_privately(input) {
         return false;
     }
+    enter_screen_drawing()
+}
+
+/// [`enter_screen`] under the drawing lock.
+fn enter_screen_drawing() -> bool {
     let _drawing = hidden_input::drawing();
-    write_control(ENTER_ALTERNATE_SCREEN);
-    PRIVATE_SCREEN_ACTIVE.store(true, Ordering::SeqCst);
-    true
+    enter_screen()
 }
 
 /// Returns from the steps of a command to the main screen, clearing what they showed, under the
@@ -845,15 +860,32 @@ pub(crate) fn leave_screen_of_killed_command() {
     write_control(LEAVE_ALTERNATE_SCREEN);
 }
 
-/// Clears the screen for the next step of a command.
+/// Clears the screen for the next step of a command, under the drawing lock.
 pub(crate) fn clear_screen() {
-    write_control(CLEAR_SCREEN);
+    let _drawing = hidden_input::drawing();
+    clear_screen_drawing();
 }
 
-/// Leaves the private screen; the caller holds the drawing lock.
+/// Clears secret-protection-core's screen where one is up, else the terminal's own; the caller
+/// holds the drawing lock.
+pub(crate) fn clear_screen_drawing() {
+    // A screen that cannot be cleared leaves the command nothing to do about it.
+    match screen().as_ref() {
+        Some(up) => {
+            let _ = up.clear();
+        }
+        None => write_control(CLEAR_SCREEN),
+    }
+}
+
+/// Leaves the private screen; the caller holds the drawing lock. secret-protection-core clears it
+/// before it returns to the main screen and waits until the terminal has taken the clearing; after
+/// a stop by `restore_terminal_on_signal`, which takes no more writes, this is what clears it.
 fn leave_private_screen() {
     if PRIVATE_SCREEN_ACTIVE.swap(false, Ordering::SeqCst) {
-        write_control(LEAVE_ALTERNATE_SCREEN);
+        if let Some(up) = screen().take() {
+            let _ = up.leave();
+        }
     }
 }
 
@@ -1129,54 +1161,5 @@ mod tests {
         assert_eq!(duration(7_500), "2 h 5 min");
         assert_eq!(duration(97_200), "1 day 3 h");
         assert_eq!(duration(3 * 86_400), "3 days 0 h");
-    }
-
-    #[test]
-    fn only_the_line_break_is_removed() {
-        let mut line = Secret::with_capacity(16);
-        line.push(b"  pass word \r\n").unwrap();
-        strip_line_ending(&mut line);
-        assert_eq!(line.as_bytes(), b"  pass word ");
-    }
-
-    #[test]
-    fn lines_are_read_one_at_a_time_without_their_line_break() {
-        let mut input = io::Cursor::new("first answer\r\n second \nlast without break");
-        let mut next = || {
-            read_bounded_line(&mut input)
-                .unwrap()
-                .map(|line| line.to_string())
-        };
-        assert_eq!(next().as_deref(), Some("first answer"));
-        assert_eq!(next().as_deref(), Some(" second "));
-        assert_eq!(next().as_deref(), Some("last without break"));
-        assert_eq!(next(), None, "the end of the input is not an empty answer");
-    }
-
-    #[test]
-    fn a_line_up_to_the_limit_keeps_its_buffer() {
-        let longest = format!("{}\n", "a".repeat(LINE_CAPACITY - 1));
-        let line = read_bounded_line(&mut io::Cursor::new(longest))
-            .unwrap()
-            .unwrap();
-        assert_eq!(line.len(), LINE_CAPACITY - 1);
-        assert_eq!(
-            line.capacity(),
-            LINE_CAPACITY,
-            "the buffer was never reallocated"
-        );
-    }
-
-    #[test]
-    fn a_longer_line_is_refused() {
-        let too_long = format!("{}\n", "a".repeat(LINE_CAPACITY));
-        let Err(failure) = read_bounded_line(&mut io::Cursor::new(too_long)) else {
-            panic!("a longer line was accepted");
-        };
-        assert!(
-            failure.message.contains("longer than"),
-            "{}",
-            failure.message
-        );
     }
 }

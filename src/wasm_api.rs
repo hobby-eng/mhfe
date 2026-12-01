@@ -11,8 +11,9 @@
 //! - the word hints of the BIP39 and EFF lists, which the wallet and password modules share.
 //!
 //! The bindings only translate: every rule lives in the library. Secrets, the seed phrases among
-//! them, arrive as UTF-8 bytes and are wiped here after use ([`SecretText`]): wasm-bindgen copies
-//! a text argument into this module's memory and frees it without overwriting it. A container
+//! them, arrive as UTF-8 bytes and are wiped here after use ([`SecretText`]): a JavaScript string
+//! cannot be wiped, and wasm-bindgen's copy of a text argument would wait in this module's memory
+//! until the wiping allocator frees it. A container
 //! arrives as text, as the library keeps it: without its password it reveals nothing of the
 //! phrase. Results that hold a secret leave as a JavaScript string made from a wiped buffer; such
 //! strings cannot be wiped in JavaScript, so a page shows them only on request and drops them soon

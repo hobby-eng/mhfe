@@ -104,9 +104,9 @@ impl ScrollScreen {
 
     /// Shows the lines kept under the command's `title`, from the top, and lets the person scroll
     /// through them until Enter or Escape, after which the caller clears the screen. Keys pressed
-    /// before, such as during the work, are discarded, so that none ends the wait at once.
+    /// before, such as during the work, are dropped when the terminal is switched, so that none
+    /// ends the wait at once; the lines are drawn after the switch.
     pub(crate) fn scroll(&self, title: &str) -> Result<(), Failure> {
-        hidden_input::with_keys(|_| Ok(()))?;
         let mut top = 0;
         hidden_input::with_keys(|next_key| loop {
             let page = self.draw(title, &mut top)?;
@@ -128,7 +128,8 @@ impl ScrollScreen {
     /// Ctrl+C leaves it or none after it.
     fn draw(&self, title: &str, top: &mut usize) -> std::io::Result<usize> {
         let _drawing = hidden_input::drawing();
-        terminal::clear_screen();
+        // Under the lock already held: terminal::clear_screen would wait for it (AUD-053-SEC001).
+        terminal::clear_screen_drawing();
         let title_rows = style::write_title(title);
         // The warning wraps on a narrow terminal: its rows are counted as it is written.
         let warning_rows = style::rows(&format!("! {}", terminal::WRITE_IT_DOWN));
@@ -202,5 +203,33 @@ mod tests {
         let mut elsewhere = ScrollScreen::new(false);
         elsewhere.keep_shown(|| keep("shown"));
         assert!(elsewhere.lines().is_empty());
+    }
+
+    /// Set in the child that [`a_drawing_does_not_wait_for_its_own_lock`] starts.
+    #[cfg(target_os = "linux")]
+    const CHILD: &str = "MHFE_TEST_DRAW_THE_SCROLL";
+
+    /// The screen is cleared under the drawing lock that the drawing holds already, and does not
+    /// wait for that lock again, which left `mhfe decrypt` hanging at its phrases (AUD-053-SEC001).
+    /// In a child of its own, whose standard streams are pipes: the clear would clear the terminal
+    /// of whoever runs the tests.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_drawing_does_not_wait_for_its_own_lock() {
+        if std::env::var_os(CHILD).is_none() {
+            crate::raw_io::child::passes(
+                "scroll::tests::a_drawing_does_not_wait_for_its_own_lock",
+                CHILD,
+            );
+            return;
+        }
+        let (drawn, draws) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut screen = ScrollScreen::new(true);
+            screen.keep_shown(|| keep("a line"));
+            let _ = drawn.send(screen.draw("Title", &mut 0).map_err(|error| error.kind()));
+        });
+        let drawn = draws.recv_timeout(std::time::Duration::from_secs(10));
+        assert_eq!(drawn, Ok(Ok(1)), "the drawing waited for its own lock");
     }
 }

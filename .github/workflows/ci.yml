@@ -59,7 +59,7 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" install 6.0.12
           "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.12
       - name: Install pinned wasm-bindgen CLI
-        run: cargo install wasm-bindgen-cli --version 0.2.129 --locked
+        run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       # Formatting, clippy for native and WebAssembly, the fast tests, the build and static checks
       # of the browser package and the release-artifact check.
       - name: Run all checks
