@@ -608,7 +608,9 @@ by MHFE. Keep each password and passphrase independent of the others.
 Version 0.3.0 was the last release with the older protocol format called suite 2. The current
 24-word and same-length formats are defined by the
 [specification](https://github.com/hobby-eng/mhfe-spec); the current password rules use Unicode
-18.0.0. For migration details, see the [0.7.0 notes](https://github.com/hobby-eng/mhfe/blob/main/docs/releases/v0.7.0.md).
+18.0.0. For migration details, see the notes of
+[0.8.0](https://github.com/hobby-eng/mhfe/blob/main/docs/releases/v0.8.0.md) and
+[0.7.0](https://github.com/hobby-eng/mhfe/blob/main/docs/releases/v0.7.0.md).
 
 ## Source and license
 
