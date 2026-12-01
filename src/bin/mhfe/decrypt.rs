@@ -299,12 +299,21 @@ struct Showing<'a> {
     several: bool,
 }
 
-/// `first`, then one more password each time the person asks for another, with its settings.
-/// Only a person whose results appear on a private screen is asked, since there each phrase is
-/// shown under its password. The other passwords, their settings, the question and its answer
-/// stay out of the summary, so that the main screen does not tell how many passwords were typed
-/// (AUD-007-SEC005); for the same reason no option answers the question, as the shell's history
-/// would keep it.
+/// The most passwords one decrypt takes: each one's results are kept for scrolling, so their
+/// number, and the memory and the redrawing they take, are bounded (AUD-057-ARC001).
+const MOST_PASSWORDS: usize = 16;
+
+/// Whether another password may be added to the `typed` ones.
+fn another_allowed(typed: usize) -> bool {
+    typed < MOST_PASSWORDS
+}
+
+/// `first`, then one more password each time the person asks for another, with its settings, up
+/// to [`MOST_PASSWORDS`]. Only a person whose results appear on a private screen is asked, since
+/// there each phrase is shown under its password. The other passwords, their settings, the
+/// question and its answer stay out of the summary, so that the main screen does not tell how many
+/// passwords were typed (AUD-007-SEC005); for the same reason no option answers the question, as
+/// the shell's history would keep it.
 fn add_passwords(input: &mut Input, first: ToRecover) -> Result<Vec<ToRecover>, Failure> {
     let work = first.work;
     let mut passwords = vec![first];
@@ -312,11 +321,16 @@ fn add_passwords(input: &mut Input, first: ToRecover) -> Result<Vec<ToRecover>, 
         return Ok(passwords);
     }
     let _off_the_record = flow::off_the_record();
-    while wants_another(input, passwords.len())? {
+    while another_allowed(passwords.len()) && wants_another(input, passwords.len())? {
         // The settings first, as at the start of the command.
         let work = settings::choose_another(input, work)?;
         let password = terminal::read_password(input, Operation::Decrypt)?;
         passwords.push(ToRecover { password, work });
+    }
+    if !another_allowed(passwords.len()) {
+        style::hint(&format!(
+            "{MOST_PASSWORDS} passwords are the most at once: recovering them now."
+        ));
     }
     Ok(passwords)
 }
@@ -650,6 +664,15 @@ fn print_result(phrase: &RecoveredPhrase, input: &Input) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sixteenth password is the last that may be added; the question is not asked again
+    /// (AUD-057-ARC001).
+    #[test]
+    fn at_most_sixteen_passwords_are_taken() {
+        assert!(another_allowed(1));
+        assert!(another_allowed(MOST_PASSWORDS - 1));
+        assert!(!another_allowed(MOST_PASSWORDS));
+    }
 
     /// A password heading waits while the drawing lock is held, as Ctrl+C holds it from leaving
     /// the private screen until the tool has ended, so that none reaches the main screen

@@ -77,9 +77,9 @@ mhfe decrypt --pim 0 --mem 0 --scan-gap 100 --words auto --passphrase-used no
 ```
 
 For several passwords or hidden wallets, run the first or automatic-detection example and choose
-**Add another password** at the private prompt. Each extra password has its own settings. There
-is no argument containing the passwords or their count. `--stdin` supports one password; examples
-appear [below](#public-test-data-examples).
+**Add another password** at the private prompt, up to 16 passwords. Each extra password has its
+own settings. There is no argument containing the passwords or their count. `--stdin` supports one
+password; examples appear [below](#public-test-data-examples).
 
 ### 3. Check
 

@@ -3743,6 +3743,1648 @@
           "evidence": "Unaffected by the fix diff, three files of documentation and a test's cfg; as the earlier rounds recorded them."
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "auditId": "AUD-057",
+      "auditNumber": 57,
+      "date": "2026-12-01",
+      "title": "MHFE 0.8.0 release candidate baseline audit",
+      "reviewer": {
+        "name": "GitHub Copilot",
+        "model": "gpt-6.2-sol",
+        "reasoningEffort": null
+      },
+      "verdict": "INCOMPLETE",
+      "verdictReason": "The native, browser, dynamic-analysis and canonical reproducibility gates are incomplete. Three source-based findings remain open, none rated release-blocking; setup failures are distinguished from product failures.",
+      "auditKind": "release",
+      "releasePhase": "candidate",
+      "snapshot": {
+        "commit": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+        "tree": "eb5d92bbf715fba02ae706c42f0dcabc9fb93465",
+        "branch": "main",
+        "workingTree": "clean before audit report edits",
+        "sourceFingerprint": "5dd83ceb763afc0613cc5e3d2b91816deeb3038404b34b865d0ffa5a32be2860",
+        "baseline": "436f655980108f23982ead6c9e8924b58a07a638",
+        "specification": "4535e3d9e62dd2979b2aee4d2a5233c93d2cc3ef",
+        "startedUtc": "2026-12-01T21:54:21.210360+00:00",
+        "completedUtc": "2026-12-01T22:08:26Z"
+      },
+      "scope": {
+        "method": "Baseline V2 release audit of the full snapshot, not verification of the parent diff alone. Scoped source traces, local ABI and artifact inspection, public fixtures and independently expected values already in the repository. No production changes, release actions, or exploit reproduction.",
+        "baseline": "436f655980108f23982ead6c9e8924b58a07a638",
+        "coverageBoundary": "Local Linux x86-64 and WebAssembly link and byte evidence only. Selected pinned dependency contracts were read; no complete upstream audit, no complete unsafe ledger, and no claim that every file or public operation was verified. Prior rounds are history, not runtime evidence for this revision."
+      },
+      "procedureHashes": {
+        "FULL_AUDIT_GUIDE_V2.md": "a1d9b30c3b6cbe0cb1bb597652993380b06c65b8bedaef5c82ce23fb73933b44",
+        "AUDIT_STANDARD.md": "fc0fec808b1a36e057603d303bfbac17d52a189a4dc7008608d94497ce8a44b6",
+        "AUDIT_TEMPLATE.md": "c7c7a0ab81398ebe4fcf945b44dc1c5af50d263b13e08c3160570443b3c0a826",
+        "audit-report.schema.json": "49360df3a7e8e39657e10270f76f47bee5a1801f8e76941536415f35c0376fe5",
+        "audit-report-rust.schema.json": "9a3c9114d1d4a2aa0eedb874b73186e583de898d712dcdb009b328287f7c3600",
+        "audit-version.schema.json": "da21b88a7fba5e9fb51343eda61b2c33c42a123166d4a72f857f07cfe5212290",
+        "docs/audits/TARGETS.md": "9f22547b02598608cc185a85ba26cac3c083c896ea8da3a2b18d30d003376d7d"
+      },
+      "artifactEvidence": {
+        "cargoLinkedWasm": "ad69718d9b67a9e6ef00629bd36aab2121f9ed5baf8585356881eb0143d0c562",
+        "bindgenWithProducers": "0cfc2ab0498c4551feee9861c22d40a60c3f820cb38fbbe95567e000121bfeca",
+        "bindgenWithoutProducers": "1c4d4e75e69bcdf5534bf66ab952c0c7da266d1c065ccfea4361c4d70b2606b4",
+        "existingStampedDistWasm": "619792beb29e75c0a9ba6554a201b40b50983305bbf861ebcc21382638a045ff",
+        "existingDistBuildId": "3325bf7b05692a50",
+        "existingCanonicalLinuxArchive": "cc0d3bacde764ce6e3fb2fac829aa01518a9ae150674ee99e38464baa72b4099",
+        "existingCanonicalSource": "436f655980108f23982ead6c9e8924b58a07a638"
+      },
+      "checks": [
+        {
+          "name": "action-pins",
+          "command": [
+            "node",
+            "<workspace>/.github/scripts/verify-action-pins.mjs"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:58.468933+00:00",
+          "endedUtc": "2026-12-01T21:58:58.534073+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/action-pins.log",
+          "sha256": "2b0934385af938816fd6e907b861d4efe3fa82c46b79bf93796eb9e7c1271953",
+          "note": "8 action pins matched."
+        },
+        {
+          "name": "advisory-db-origin",
+          "command": [
+            "git",
+            "-C",
+            "<workspace>/workingspace/cargo/advisory-db",
+            "log",
+            "-1",
+            "--format=%H %cI"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:57.264065+00:00",
+          "endedUtc": "2026-12-01T21:58:57.268058+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/advisory-db-origin.log",
+          "sha256": "3fb9de5a6fd6c3c67a5f73bdacd785f577207e29bf53bac0bde2a6bbc36017f2",
+          "note": ""
+        },
+        {
+          "name": "bindgen-producers-option",
+          "command": [
+            "bash",
+            "-ec",
+            "wasm-bindgen --version && wasm-bindgen --help | grep -F -- --remove-producers-section"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:18.368552+00:00",
+          "endedUtc": "2026-12-01T22:04:18.384815+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/bindgen-producers-option.log",
+          "sha256": "74225e01edec7e5f05363bf0fd5270c54cc6c7fc5db147290e6eca0c4f752ba1",
+          "note": ""
+        },
+        {
+          "name": "candidate-wasm-link",
+          "command": [
+            "env",
+            "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS=--remap-path-prefix=<workspace>/mhfe=mhfe --remap-path-prefix=<workspace>/workingspace/cargo=cargo --remap-path-prefix=<workspace>/workingspace/rustup=rustup --remap-path-prefix=<workspace>/workingspace/rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/lib/rustlib/src/rust=/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67",
+            "cargo",
+            "rustc",
+            "--locked",
+            "--offline",
+            "--release",
+            "--lib",
+            "--target",
+            "wasm32-unknown-unknown",
+            "--no-default-features",
+            "--features",
+            "wasm",
+            "--crate-type",
+            "cdylib"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:54.212346+00:00",
+          "endedUtc": "2026-12-01T22:04:58.336337+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/candidate-wasm-link.log",
+          "sha256": "5fb2fa6daee723e78a0dd048186401a955bca2cead761e7c95d638fed6ea3fed",
+          "note": "Cargo verified cached release output with explicit workspace, Cargo, Rustup and rust-src remaps. Not a clean-room build."
+        },
+        {
+          "name": "candidate-wasm-sections-retry",
+          "command": [
+            "bash",
+            "-ec",
+            "\nprintf 'admission (milliC, total KiB, available KiB, pswpout): %s\n' \"$7\"\n\"$1\" --version\n\"$1\" \"$2\" --target no-modules --no-modules-global mhfe --no-typescript --out-dir \"$3\" --out-name mhfe\n\"$1\" \"$2\" --target no-modules --no-modules-global mhfe --no-typescript --remove-producers-section --out-dir \"$4\" --out-name mhfe\nnode -e \"$5\" \"$3/mhfe_bg.wasm\" \"$4/mhfe_bg.wasm\" \"$6\"\nwasm-objdump -h \"$4/mhfe_bg.wasm\"\nsha256sum \"$2\" \"$3/mhfe_bg.wasm\" \"$4/mhfe_bg.wasm\"",
+            "bindgen-inspection",
+            "<workspace>/workingspace/wasm-bindgen/0.2.130/bin/wasm-bindgen",
+            "<workspace>/mhfe/target/wasm32-unknown-unknown/release/mhfe.wasm",
+            "<workspace>/mhfe/docs/audits/AUD-057-evidence/wasm-bindgen-control",
+            "<workspace>/mhfe/docs/audits/AUD-057-evidence/wasm-bindgen",
+            "const a = require(\"node:assert/strict\"); const fs = require(\"node:fs\");\nconst [control, artifact, root] = process.argv.slice(1);\nconst sectionCount = (bytes) => WebAssembly.Module.customSections(new WebAssembly.Module(bytes), \"producers\").length;\na.ok(sectionCount(fs.readFileSync(control)) > 0,\"control must contain producers\");\nconst data=fs.readFileSync(artifact); a.equal(sectionCount(data),0,\"probe artifact must have no producers section\");\na.ok(data.includes(Buffer.from(\"/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/\")),\"expected remapped rustc path\");\na.ok(!data.includes(Buffer.from(root)),\"workspace path must not be present\");\nconsole.log(\"Positive producers control found; stripped artifact has no producers and no workspace path, and contains the remapped rustc source prefix.\");",
+            "<workspace>",
+            "(72000, 15448240, 8389168, 770781)"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:05:59.755783+00:00",
+          "endedUtc": "2026-12-01T22:05:59.971315+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/candidate-wasm-sections-retry.log",
+          "sha256": "4d71b297ac4e8f85a9fc1fced9060f78aed4bddaf0b4ac7fb91d5ff55637e081",
+          "note": "Pinned absolute binary; positive control retained producers. Stripped artifact has no producers, has canonical /rustc/ prefix and lacks the workspace path."
+        },
+        {
+          "name": "candidate-wasm-sections",
+          "command": [
+            "bash",
+            "-ec",
+            "test \"$1\" && wasm-bindgen \"$1\" --target no-modules --no-modules-global mhfe --no-typescript --remove-producers-section --out-dir \"$2\" --out-name mhfe && wasm-objdump -h \"$2/mhfe_bg.wasm\" && sha256sum \"$1\" \"$2/mhfe_bg.wasm\"",
+            "sections",
+            "<workspace>/mhfe/target/wasm32-unknown-unknown/release/mhfe.wasm",
+            "<workspace>/mhfe/docs/audits/AUD-057-evidence/wasm-bindgen"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:58.336970+00:00",
+          "endedUtc": "2026-12-01T22:05:06.414490+00:00",
+          "exitCode": 1,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/candidate-wasm-sections.log",
+          "sha256": "5cde7aa8d9946400ad70d5585ee5c29b11bf1471d078356b2e87440d7f75363f",
+          "note": "First tool invocation resolved to 0.2.129, not the pinned 0.2.130. Superseded by candidate-wasm-sections-retry."
+        },
+        {
+          "name": "clippy-aarch64-apple-darwin",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "clippy",
+            "--locked",
+            "--offline",
+            "--all-targets",
+            "--all-features",
+            "--target",
+            "aarch64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:55.945265+00:00",
+          "endedUtc": "2026-12-01T21:56:56.160429+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/clippy-aarch64-apple-darwin.log",
+          "sha256": "c4da60e6e49d42cf81ed51d65ce5eb4417d25cd5c3ac7960c5fa0ccd1b3dda67",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "clippy-aarch64-unknown-linux-gnu",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "clippy",
+            "--locked",
+            "--offline",
+            "--all-targets",
+            "--all-features",
+            "--target",
+            "aarch64-unknown-linux-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:55.173160+00:00",
+          "endedUtc": "2026-12-01T21:56:55.438609+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/clippy-aarch64-unknown-linux-gnu.log",
+          "sha256": "771b6a7b2fbe26e8adabb114369cd720d7ce97a344e2837901dc998d73d766fc",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "clippy-x86_64-apple-darwin",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "clippy",
+            "--locked",
+            "--offline",
+            "--all-targets",
+            "--all-features",
+            "--target",
+            "x86_64-apple-darwin",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:56.165255+00:00",
+          "endedUtc": "2026-12-01T21:56:56.380158+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/clippy-x86_64-apple-darwin.log",
+          "sha256": "2b73d4b5750ddc5234ea867cd0eff0f65e05a1ba7a78449cb194bff0327936a1",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-gnu",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "clippy",
+            "--locked",
+            "--offline",
+            "--all-targets",
+            "--all-features",
+            "--target",
+            "x86_64-pc-windows-gnu",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:55.449434+00:00",
+          "endedUtc": "2026-12-01T21:56:55.664971+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/clippy-x86_64-pc-windows-gnu.log",
+          "sha256": "02e74e1c7dc448b3a460a4f20853d17fd89fe80d5d4755d22a0dadad3b50cf6e",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "clippy-x86_64-pc-windows-msvc",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "clippy",
+            "--locked",
+            "--offline",
+            "--all-targets",
+            "--all-features",
+            "--target",
+            "x86_64-pc-windows-msvc",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:55.672086+00:00",
+          "endedUtc": "2026-12-01T21:56:55.937686+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/clippy-x86_64-pc-windows-msvc.log",
+          "sha256": "bf48253812d91b5446c0db2790f4a80dd3c8a2d702f779f677f8f7a67a5b0ddb",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "compiled-configs",
+          "command": [
+            "bash",
+            "-ec",
+            "for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-gnu x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown; do printf \"\\n-- %s --\\n\" \"$target\"; rustc --print cfg --target \"$target\"; done"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:28.285046+00:00",
+          "endedUtc": "2026-12-01T21:56:28.600513+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/compiled-configs.log",
+          "sha256": "60d6e658c3a55e5fea92e4b32dd32637729b70ff32c7121bd4d705ed5c9002f9",
+          "note": ""
+        },
+        {
+          "name": "darwin-sdk",
+          "command": [
+            "bash",
+            "-ec",
+            "header=../workingspace/zig/0.17.1/lib/libc/include/any-darwin-any/mach/vm_page_size.h; defs=../workingspace/zig/0.17.1/lib/libc/darwin/libSystem.tbd; sha256sum \"$header\" \"$defs\"; grep -n -C 2 'vm_kernel_page_size' \"$header\"; grep -m 5 -n 'vm_kernel_page_size' \"$defs\"; rg -n \"pub type vm_size_t =|HOST_VM_INFO64_COUNT\" \"$CARGO_HOME\"/registry/src/*/libc-0.2.191/src/unix/bsd/apple"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:28.849969+00:00",
+          "endedUtc": "2026-12-01T21:56:28.882467+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/darwin-sdk.log",
+          "sha256": "46354d1704d99ccbd819244f96f6f81236ff7628c02a7f297e3282d85f44d34b",
+          "note": ""
+        },
+        {
+          "name": "dist-wasm-candidate-comparison",
+          "command": [
+            "python3",
+            "-c",
+            "from hashlib import sha256\nfrom pathlib import Path\nimport sys\n\ndef var(data, i):\n    n = 0\n    for shift in range(0, 35, 7):\n        b = data[i]; i += 1\n        n |= (b & 127) << shift\n        if b < 128:\n            return n, i\n    raise ValueError('oversized varuint32')\n\ndef strip_stamp(data):\n    assert data[:8] == b'\\0asm\\1\\0\\0\\0'\n    i = 8; chunks = [data[:i]]; stamps = []\n    while i < len(data):\n        start = i; section_id = data[i]; length, i = var(data, i + 1); end = i + length\n        assert end <= len(data)\n        if section_id == 0:\n            size, body = var(data, i)\n            assert body + size <= end\n            if data[body:body+size] == b'mhfe-build':\n                stamps.append(data[body+size:end]); i = end; continue\n        chunks.append(data[start:end]); i = end\n    assert len(stamps) == 1, stamps\n    return b''.join(chunks), stamps[0].decode('ascii')\n\nshipped, candidate = [Path(p).read_bytes() for p in sys.argv[1:]]\nunstamped, stamp = strip_stamp(shipped)\nprint('Existing dist WASM stamp:',stamp)\nfor name, data in [('Unstamped dist WASM',unstamped),('Candidate-bindgen WASM',candidate)]:\n    print(name,sha256(data).hexdigest())\nprint('Unstamped modules byte-identical:',unstamped == candidate)\n",
+            "dist/runtime/mhfe.wasm",
+            "docs/audits/AUD-057-evidence/wasm-bindgen/mhfe_bg.wasm"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:06:18.916339+00:00",
+          "endedUtc": "2026-12-01T22:06:18.949077+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/dist-wasm-candidate-comparison.log",
+          "sha256": "ac71cfead3eed5fc15c6a17d12f8b4b359d95850faf2d2020fde82ba537e3859",
+          "note": "The existing dist WASM with only its mhfe-build section removed is byte-identical to the candidate bindgen probe; no claim about the full package."
+        },
+        {
+          "name": "environment",
+          "command": [
+            "bash",
+            "-c",
+            "uname -smr; export PATH=\"$CARGO_HOME/bin:$PATH\"; rustc -vV; cargo --version; rustup toolchain list; rustup target list --installed; rustup component list --installed; cargo +nightly-2026-11-13 fuzz --version; cargo +nightly-2026-11-13 miri --version; command -v cargo-hack; docker info --format '{{.ServerVersion}}'; swapon --noheadings --show=TYPE; awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/' /proc/meminfo; for t in /sys/class/thermal/thermal_zone*/type; do printf '%s ' \"$(cat \"$t\")\"; cat \"${t%/type}/temp\"; done; ls -1 ../workingspace/browsers; find ../workingspace/wasm-bindgen/0.2.130 -name wasm-bindgen -type f"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:54:21.232982+00:00",
+          "endedUtc": "2026-12-01T21:54:21.598047+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/environment.log",
+          "sha256": "f99428f3607dd9afc09b8cb7ad6e0307e6c866748bc4402e0fa3b13d564fd441",
+          "note": ""
+        },
+        {
+          "name": "existing-canonical-origin",
+          "command": [
+            "bash",
+            "-ec",
+            "for archive in canonical-output/release/*linux-x86_64.tar.gz canonical-output-0.8.0/release/*linux-x86_64.tar.gz; do sha256sum \"$archive\"; tar -tzf \"$archive\" | grep -F BUILD-INFO; tar -xOzf \"$archive\" ./BUILD-INFO.txt; done"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:28.684033+00:00",
+          "endedUtc": "2026-12-01T21:56:28.849009+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/existing-canonical-origin.log",
+          "sha256": "bf98b334e46eea6b43f3c79b55f2600ea4313a8c8c59c4fe91eb76c071062eb4",
+          "note": "The archive BUILD-INFO names 436f655; excluded from candidate runtime and byte-reproduction evidence."
+        },
+        {
+          "name": "existing-wasm",
+          "command": [
+            "bash",
+            "-ec",
+            "sha256sum dist/runtime/mhfe.wasm target/wasm-bindgen/mhfe_bg.wasm target/wasm32-unknown-unknown/release/mhfe.wasm dist/modules.json; for binary in dist/runtime/mhfe.wasm target/wasm-bindgen/mhfe_bg.wasm target/wasm32-unknown-unknown/release/mhfe.wasm; do printf \"\\n-- %s --\\n\" \"$binary\"; wasm-objdump -h \"$binary\"; done; jq '{version, build}' dist/modules.json"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:28.618571+00:00",
+          "endedUtc": "2026-12-01T21:56:28.683071+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/existing-wasm.log",
+          "sha256": "f456b16b9142b59050334e0a68a324f2d2690208a29b6c47d60af6ce2798a7b1",
+          "note": "First probe queried the wrong manifest field; the correct build stamp is independently recorded by wasm-sections-control."
+        },
+        {
+          "name": "fuzz-build-retry",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "fuzz",
+            "build",
+            "--fuzz-dir",
+            "fuzz",
+            "--target",
+            "x86_64-unknown-linux-gnu"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:04.454153+00:00",
+          "endedUtc": "2026-12-01T22:04:11.474346+00:00",
+          "exitCode": -9,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-057-evidence/fuzz-build-retry.log",
+          "sha256": "fba7e0ed872b0f7693ba60dc04837d862393c9acf28f019e2198d38ab5126ead",
+          "note": "Recompilation stopped at 96 °C, before linking fuzz binaries; no fuzz case ran."
+        },
+        {
+          "name": "fuzz-build",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "fuzz",
+            "build",
+            "--fuzz-dir",
+            "fuzz",
+            "--target",
+            "x86_64-unknown-linux-gnu",
+            "-j",
+            "1"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:01:40.721515+00:00",
+          "endedUtc": "2026-12-01T22:02:08.831727+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/fuzz-build.log",
+          "sha256": "4a787c3c4721bf8ed1601d923f355aad21e1a76e30dfbeb1d76adb7d4f8ab4ea",
+          "note": "First setup attempt was refused by the CLI because build has no -j option; no fuzz case ran."
+        },
+        {
+          "name": "gates",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "bash",
+            "-ec",
+            "cargo xtask copies && cargo xtask code-rules && cargo xtask licences --check && cargo xtask cell-widths --check && cargo xtask published-rounds --check && cargo xtask standalone"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:54.729312+00:00",
+          "endedUtc": "2026-12-01T21:56:54.944681+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/gates.log",
+          "sha256": "8e47fb5e51907cbd2694086445b568c4d6ca1b1bbf034b990a4b0f076ed9eee2",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "host-clippy",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "clippy",
+            "--locked",
+            "--offline",
+            "--all-targets",
+            "--all-features",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:53.513830+00:00",
+          "endedUtc": "2026-12-01T21:56:53.779501+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/host-clippy.log",
+          "sha256": "150e69e5fea8b5f8b104df52b30e042a1181eed8a884c9fb3f25124bb1076252",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "host-debug-retry",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:53.290885+00:00",
+          "endedUtc": "2026-12-01T21:56:53.506444+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/host-debug-retry.log",
+          "sha256": "e3bd918cbaa8d21a8f08659e62889f30f94feb615d081062e277a25d1a313c71",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "host-debug",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:55:17.453556+00:00",
+          "endedUtc": "2026-12-01T21:55:17.518166+00:00",
+          "exitCode": 75,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-057-evidence/host-debug.log",
+          "sha256": "2a29ce00c0c5ad8177176bb51f4f3ba5a27784079930281cd1716efebd9eb3bd",
+          "note": "Not admitted at 93 °C; no test ran."
+        },
+        {
+          "name": "host-release",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "test",
+            "--release",
+            "--locked",
+            "--offline",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:53.787601+00:00",
+          "endedUtc": "2026-12-01T21:56:54.053161+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/host-release.log",
+          "sha256": "c916c25c53d322cfa5c1eae17c8d4e71ce326b8edb85844c22e47fe079293a61",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "host-terminal",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "bash",
+            "-ec",
+            "cargo build --locked --offline --release && sha256sum target/release/mhfe && cargo xtask terminal target/release/mhfe"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:54.505953+00:00",
+          "endedUtc": "2026-12-01T21:56:54.721539+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/host-terminal.log",
+          "sha256": "456320ef336a954dd4f4c5885076d9a08dbd926c480bce59a80b2abf100df8c7",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "linux-debug",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\nleader=$$\n(\n  previous=$(awk '\"'\"'$1 == \"pswpout\" {print $2}'\"'\"' /proc/vmstat)\n  pressure=0\n  while sleep 4; do\n    read -r total available < <(awk '\"'\"'/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}'\"'\"' /proc/meminfo)\n    current=$(awk '\"'\"'$1 == \"pswpout\" {print $2}'\"'\"' /proc/vmstat)\n    printf '\"'\"'resource sample (KiB): %s/%s, swap pages written: %s\\n'\"'\"' \"$available\" \"$total\" \"$((current - previous))\"\n    if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n    if ((available < total / 20 || pressure >= 2)); then\n      echo '\"'\"'CORE-53: memory pressure; stopping this job'\"'\"'\n      kill -TERM -- \"-$leader\"\n      exit 75\n    fi\n    previous=$current\n  done\n) &\nexec \"$@\"\n' monitor \"$@\"",
+            "admission",
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:57:44.806757+00:00",
+          "endedUtc": "2026-12-01T21:59:48.948714+00:00",
+          "exitCode": 143,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-057-evidence/linux-debug.log",
+          "sha256": "9eb6c55fa3a55ecbe35d86de69ff3bfcc1646e30ab00cb962dfe8522b0cb0e2c",
+          "note": "Stopped after the resource alarm; 182 test case lines reported ok, but there is no completed suite result."
+        },
+        {
+          "name": "locked-fuzz-cache",
+          "command": [
+            "cargo",
+            "+nightly-2026-11-13",
+            "fetch",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            "fuzz/Cargo.toml"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:57.602233+00:00",
+          "endedUtc": "2026-12-01T21:58:57.817467+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/locked-fuzz-cache.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "note": ""
+        },
+        {
+          "name": "mach-unit",
+          "command": [
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--lib",
+            "engine::ffi::tests::",
+            "--",
+            "--test-threads=1"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:45.927483+00:00",
+          "endedUtc": "2026-12-01T22:04:50.036234+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/mach-unit.log",
+          "sha256": "5e9e4bc3ed8cf792a654ea3e0c7f7646713d532a393339ea335330eb4c737bfb",
+          "note": "2 passed on Linux; the macOS FFI call did not run."
+        },
+        {
+          "name": "metadata-fuzz",
+          "command": [
+            "cargo",
+            "metadata",
+            "--locked",
+            "--offline",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--manifest-path",
+            "fuzz/Cargo.toml"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:57.886139+00:00",
+          "endedUtc": "2026-12-01T21:58:57.950603+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/metadata-fuzz.log",
+          "sha256": "5e42885d0045ab3a25a1ead499e3109e4271fca5e739e1bacff37521e1998655",
+          "note": ""
+        },
+        {
+          "name": "metadata",
+          "command": [
+            "cargo",
+            "metadata",
+            "--locked",
+            "--offline",
+            "--format-version",
+            "1",
+            "--no-deps"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:57.819584+00:00",
+          "endedUtc": "2026-12-01T21:58:57.885008+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/metadata.log",
+          "sha256": "13d509d6c0987ad9aa4781c93b8945002e216d85a2cff1c95fb1665aa797c469",
+          "note": ""
+        },
+        {
+          "name": "procedure-hashes",
+          "command": [
+            "sha256sum",
+            "<workspace>/.github/audits/FULL_AUDIT_GUIDE_V2.md",
+            "<workspace>/.github/audits/AUDIT_STANDARD.md",
+            "<workspace>/.github/audits/AUDIT_TEMPLATE.md",
+            "<workspace>/.github/audits/audit-report.schema.json",
+            "<workspace>/.github/audits/audit-report-rust.schema.json",
+            "<workspace>/.github/audits/audit-version.schema.json",
+            "<workspace>/mhfe/docs/audits/TARGETS.md"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:54:21.222691+00:00",
+          "endedUtc": "2026-12-01T21:54:21.231981+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/procedure-hashes.log",
+          "sha256": "8046786035919b4aa03e73aa9765496349ace3b27f4a367545db8aaa12ccfd70",
+          "note": ""
+        },
+        {
+          "name": "rust-format",
+          "command": [
+            "cargo",
+            "fmt",
+            "--all",
+            "--check"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:57.951653+00:00",
+          "endedUtc": "2026-12-01T21:58:58.467335+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/rust-format.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "note": ""
+        },
+        {
+          "name": "rustsec-deny-fuzz",
+          "command": [
+            "cargo",
+            "deny",
+            "--offline",
+            "--locked",
+            "--manifest-path",
+            "fuzz/Cargo.toml",
+            "check",
+            "advisories",
+            "bans",
+            "sources"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:01:04.119075+00:00",
+          "endedUtc": "2026-12-01T22:01:04.687400+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/rustsec-deny-fuzz.log",
+          "sha256": "3f13ba2fed56ebf3e182b373b9e04f801581edd10ea77be2f84a0230d504acf1",
+          "note": "Advisories, bans and sources passed; duplicate dependency versions emitted warnings."
+        },
+        {
+          "name": "rustsec-deny-main",
+          "command": [
+            "cargo",
+            "deny",
+            "--offline",
+            "--locked",
+            "check",
+            "advisories",
+            "bans",
+            "sources"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:01:03.479792+00:00",
+          "endedUtc": "2026-12-01T22:01:04.115703+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/rustsec-deny-main.log",
+          "sha256": "4a231985d7d38024425bb7efc82fb6a9cf2ca6c53faf459a0a1cbd07fde9f4a4",
+          "note": "Advisories, bans and sources passed; duplicate dependency versions emitted warnings."
+        },
+        {
+          "name": "rustsec-fuzz",
+          "command": [
+            "cargo",
+            "audit",
+            "--no-fetch",
+            "--db",
+            "<workspace>/workingspace/cargo/advisory-db",
+            "--file",
+            "fuzz/Cargo.lock"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:57.435877+00:00",
+          "endedUtc": "2026-12-01T21:58:57.601081+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/rustsec-fuzz.log",
+          "sha256": "1496e2a1279e2a45c578507788e3137398a9cd28e78490637934669253d1a6c9",
+          "note": "114 crate dependencies, 1591 cached advisories; no vulnerability reported."
+        },
+        {
+          "name": "rustsec-main",
+          "command": [
+            "cargo",
+            "audit",
+            "--no-fetch",
+            "--db",
+            "<workspace>/workingspace/cargo/advisory-db",
+            "--file",
+            "Cargo.lock"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:58:57.269332+00:00",
+          "endedUtc": "2026-12-01T21:58:57.434307+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/rustsec-main.log",
+          "sha256": "08ceee989f382b36afb1f847db46bf93eee17c3783aa1fba2b365089b03370bd",
+          "note": "120 crate dependencies, 1591 cached advisories; no vulnerability reported."
+        },
+        {
+          "name": "scroll-unit-retry",
+          "command": [
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--bin",
+            "mhfe",
+            "scroll::tests",
+            "--",
+            "--test-threads=1"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:11.476731+00:00",
+          "endedUtc": "2026-12-01T22:04:15.616687+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/scroll-unit-retry.log",
+          "sha256": "97385feff1ef6b2c237a48737b8e9ce6d329b846f51a40e8a80ccb2cb747a3c4",
+          "note": "4 passed, 121 filtered. Includes the normal page reclosure check and drawing-lock child."
+        },
+        {
+          "name": "scroll-unit",
+          "command": [
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--bin",
+            "mhfe",
+            "scroll::tests",
+            "--",
+            "--test-threads=1"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:01:04.690635+00:00",
+          "endedUtc": "2026-12-01T22:01:40.718708+00:00",
+          "exitCode": 75,
+          "outcome": "blocked",
+          "log": "local: docs/audits/AUD-057-evidence/scroll-unit.log",
+          "sha256": "22fabea67f37e20d70bb7e6c218017b380720ba7f9ea84fe38e230c81efcec1e",
+          "note": "Admission refused; superseded by scroll-unit-retry."
+        },
+        {
+          "name": "shared-validation-retry",
+          "command": [
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--test",
+            "validation_cases"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:50.036645+00:00",
+          "endedUtc": "2026-12-01T22:04:54.146686+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/shared-validation-retry.log",
+          "sha256": "2874d52b36b248cc8312197fa5f3d4ece9e937d39f58e3e79fe3983daa9083f8",
+          "note": "3 passed, none filtered."
+        },
+        {
+          "name": "snapshot",
+          "command": [
+            "bash",
+            "-ec",
+            "date -u +%FT%TZ; pwd -P; git rev-parse --show-toplevel HEAD \"HEAD^{tree}\" refs/remotes/origin/main \"v0.8.0^{}\"; git symbolic-ref --short HEAD; git status --porcelain=v1 --untracked-files=all; git submodule status; test \"$(git rev-parse HEAD)\" = d2dad4a6c2a642e2d1e6b3891d551df7279dda50; test \"$(git symbolic-ref --short HEAD)\" = main; test -z \"$(git status --porcelain=v1 --untracked-files=all)\""
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:54:21.134313+00:00",
+          "endedUtc": "2026-12-01T21:54:21.199543+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/snapshot.log",
+          "sha256": "edbbe9aac510755c72ffbb32dc456ba8ac833ca6b30872cae9ca7fd9a26a4429",
+          "note": ""
+        },
+        {
+          "name": "source-inventory",
+          "command": [
+            "bash",
+            "-ec",
+            "git ls-tree -r --full-tree HEAD; git -C tests/spec rev-parse HEAD; git -C tests/spec status --porcelain=v1; sha256sum Cargo.lock fuzz/Cargo.lock; git diff --check HEAD^ HEAD; rg -n \"^### CHECK-\" ../.github/audits/FULL_AUDIT_GUIDE_V2.md"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:28.251259+00:00",
+          "endedUtc": "2026-12-01T21:56:28.283974+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/source-inventory.log",
+          "sha256": "b7cc9dcf2be5d89af54ca151c85d3fdd6029ee6e2beb9175d151db456c667d69",
+          "note": ""
+        },
+        {
+          "name": "source-retention",
+          "command": [
+            "bash",
+            "-ec",
+            "git rev-parse HEAD HEAD^{tree} && git ls-tree -rz HEAD | sha256sum && sha256sum Cargo.lock fuzz/Cargo.lock && git status --porcelain=v1"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:18.385620+00:00",
+          "endedUtc": "2026-12-01T22:04:18.417911+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/source-retention.log",
+          "sha256": "1f951cdc04752bb049fa5964eb9ab0a674af94d435ab9371c9e048b0129f953b",
+          "note": ""
+        },
+        {
+          "name": "unsafe-inventory",
+          "command": [
+            "git",
+            "grep",
+            "-nE",
+            "unsafe (\\{|extern|impl|fn)|#\\[cfg(_attr)?\\(|cfg!\\(",
+            "HEAD",
+            "--",
+            "src",
+            "xtask/src",
+            "tests",
+            "fuzz/fuzz_targets"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:28.601476+00:00",
+          "endedUtc": "2026-12-01T21:56:28.617571+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/unsafe-inventory.log",
+          "sha256": "a1f307b98cf9536b4a1fbb23431f6a5f07a40b6f45fe10e40935a06c6ccd499f",
+          "note": ""
+        },
+        {
+          "name": "vendor-sha256",
+          "command": [
+            "bash",
+            "-ec",
+            "sed -n '/^```text$/,/^```$/p' vendor/phc-winner-argon2.md | grep -v '^```' | (cd vendor/phc-winner-argon2 && sha256sum --check --strict)"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:01:03.458800+00:00",
+          "endedUtc": "2026-12-01T22:01:03.477721+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/vendor-sha256.log",
+          "sha256": "fe3bb74797bbbfb6a65e90eaaccc3656a89fb9c5ddc7e5f24e18328d5ee3fd78",
+          "note": "22 of 22 vendored Argon2 files matched the repository checksum list."
+        },
+        {
+          "name": "wasm-clippy",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "bash",
+            "-ec",
+            "for feature in wasm browser-core browser-repair browser-passwords browser-wallet; do echo \"feature=$feature\"; cargo clippy --locked --offline --lib --target wasm32-unknown-unknown --no-default-features --features \"$feature\" -- -D warnings; done"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:54.951010+00:00",
+          "endedUtc": "2026-12-01T21:56:55.165896+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/wasm-clippy.log",
+          "sha256": "9723f0cb744826a5edeacf268a334058a69fd48c7e8fb842306f76fc54f81719",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "wasm-sections-control",
+          "command": [
+            "node",
+            "-e",
+            "const assert = require(\"node:assert/strict\");\nconst fs = require(\"node:fs\");\nconst { createHash } = require(\"node:crypto\");\nconst header = Buffer.from([0,97,115,109,1,0,0,0]);\nconst name = Buffer.from(\"producers\");\nconst control = new WebAssembly.Module(Buffer.concat([header, Buffer.from([0, name.length+2, name.length]), name, Buffer.from([0])]));\nassert.equal(WebAssembly.Module.customSections(control, \"producers\").length, 1);\nconsole.log(\"Synthetic producers section detected (positive control)\");\nfor (const path of process.argv.slice(1)) {\n  const bytes=fs.readFileSync(path);\n  const module=new WebAssembly.Module(bytes);\n  const custom=(name)=>WebAssembly.Module.customSections(module,name);\n  console.log(path, createHash(\"sha256\").update(bytes).digest(\"hex\"), \"producers=\"+custom(\"producers\").length, \"mhfe-build=\"+custom(\"mhfe-build\").map(x=>Buffer.from(x).toString()));\n}",
+            "dist/runtime/mhfe.wasm"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T22:04:18.335118+00:00",
+          "endedUtc": "2026-12-01T22:04:18.367585+00:00",
+          "exitCode": 0,
+          "outcome": "passed",
+          "log": "local: docs/audits/AUD-057-evidence/wasm-sections-control.log",
+          "sha256": "50b7756fc5ac9456495910e65cff61c05e4e80d46c9e20e845f24819c584557b",
+          "note": "Synthetic control detected; existing dist WASM had zero producers sections."
+        },
+        {
+          "name": "xtask-clippy",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "clippy",
+            "--locked",
+            "--offline",
+            "-p",
+            "xtask",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:54.283497+00:00",
+          "endedUtc": "2026-12-01T21:56:54.498462+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/xtask-clippy.log",
+          "sha256": "35702ab8abe5fd4d47018390e505cd48441ec796fa88a3f74d39636be5991b27",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        },
+        {
+          "name": "xtask-tests",
+          "command": [
+            "bash",
+            "-ec",
+            "\nset -euo pipefail\nhottest=0\nfor sensor in /sys/class/thermal/thermal_zone*/type; do\n  case \"$(cat \"$sensor\")\" in\n    acpitz|TCPU|x86_pkg_temp) value=$(cat \"${sensor%/type}/temp\"); if ((value > hottest)); then hottest=$value; fi ;;\n  esac\ndone\nprintf 'Admission hottest (milliC): %s\\n' \"$hottest\"\nif ((hottest >= 90000)); then exit 75; fi\navailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)\ntotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)\nprintf 'Admission available/total (KiB): %s/%s\\n' \"$available\" \"$total\"\nif ((available < total / 20 + 3145728)); then exit 75; fi\nexec run-capped --mem 3G --time 8m -- bash -ec '\n  leader=$$\n  (\n    previous=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n    pressure=0\n    while sleep 4; do\n      read -r total available < <(awk '''/^MemTotal:/ {t=$2} /^MemAvailable:/ {print t, $2}''' /proc/meminfo)\n      current=$(awk '''$1 == \"pswpout\" {print $2}''' /proc/vmstat)\n      printf \"resource sample (KiB): %s/%s, swap pages written: %s\\n\" \"$available\" \"$total\" \"$((current - previous))\"\n      if ((current > previous)); then pressure=$((pressure + 1)); else pressure=0; fi\n      if ((available < total / 20 || pressure >= 2)); then\n        echo \"CORE-53: memory pressure; stopping this job\"\n        kill -TERM -- \"-$leader\"\n        exit 75\n      fi\n      previous=$current\n    done\n  ) &\n  exec \"$@\"\n' monitor \"$@\"\n",
+            "admission",
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "-p",
+            "xtask",
+            "--no-fail-fast"
+          ],
+          "workingDirectory": "mhfe",
+          "startedUtc": "2026-12-01T21:56:54.060804+00:00",
+          "endedUtc": "2026-12-01T21:56:54.276096+00:00",
+          "exitCode": 2,
+          "outcome": "failed",
+          "log": "local: docs/audits/AUD-057-evidence/xtask-tests.log",
+          "sha256": "f4246ce342f0377f34051d0b24382483a92a1a510dc7012644aafa259afc212a",
+          "note": "Setup wrapper had a shell quoting error; target command did not run."
+        }
+      ],
+      "targetMatrix": [
+        {
+          "package": "Library and CLI tests",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default",
+          "environment": "Linux 7.0.0-44-generic",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "passed",
+          "run": "blocked",
+          "runner": "native",
+          "checks": "Full run stopped; separately 4 scroll, 2 memory and 3 validation cases passed.",
+          "evidence": "local: docs/audits/AUD-057-evidence/linux-debug.log"
+        },
+        {
+          "package": "Library and CLI",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "release",
+          "features": "default",
+          "environment": "Linux x86-64",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "Release suite, actual binary and pseudo-terminal suite not run.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "xtask",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "debug",
+          "features": "default",
+          "environment": "Linux x86-64",
+          "required": false,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "Workspace tool tests and lint not run.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "Library and CLI",
+          "target": "aarch64-unknown-linux-gnu",
+          "profile": "release",
+          "features": "default",
+          "environment": "native Linux ARM64",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "ARM64 filtering and terminal runtime not tested.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "Library and CLI",
+          "target": "x86_64-pc-windows-gnu",
+          "profile": "release",
+          "features": "default",
+          "environment": "Windows, MinGW",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "Windows console/closure and process isolation not tested.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "Library and CLI",
+          "target": "x86_64-pc-windows-msvc",
+          "profile": "release",
+          "features": "default",
+          "environment": "Windows, MSVC",
+          "required": false,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "Optional link and run; Clippy evidence also absent.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "Library and CLI",
+          "target": "aarch64-apple-darwin",
+          "profile": "release",
+          "features": "default",
+          "environment": "Apple silicon macOS",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "Hardened runtime, sandbox and terminal not tested.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "Library and CLI",
+          "target": "x86_64-apple-darwin",
+          "profile": "release",
+          "features": "default",
+          "environment": "Intel macOS",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "Intel hardened runtime and terminal not tested.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "CLI",
+          "target": "x86_64-apple-darwin",
+          "profile": "release",
+          "features": "default",
+          "environment": "Apple silicon macOS under Rosetta",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "Rosetta",
+          "checks": "Checked ABI and arithmetic only; Mach page units and native runtime unverified.",
+          "evidence": "local: docs/audits/AUD-057-evidence/darwin-sdk.log"
+        },
+        {
+          "package": "Rust WebAssembly module",
+          "target": "wasm32-unknown-unknown",
+          "profile": "release",
+          "features": "wasm",
+          "environment": "local pinned Rust and bindgen",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "passed",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Cargo link accepted, pinned bindgen and section checks passed. Not a full-package run.",
+          "evidence": "local: docs/audits/AUD-057-evidence/candidate-wasm-sections-retry.log"
+        },
+        {
+          "package": "Browser package",
+          "target": "wasm32-unknown-unknown",
+          "profile": "release",
+          "features": "wasm",
+          "environment": "Chrome for Testing 155.0.8059.79",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "Chrome",
+          "checks": "Threaded/unthreaded functions and package tests not run.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "Browser package",
+          "target": "wasm32-unknown-unknown",
+          "profile": "release",
+          "features": "wasm",
+          "environment": "Firefox 158.0",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": "Firefox",
+          "checks": "Threaded/unthreaded functions and package tests not run.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "Browser feature sets",
+          "target": "wasm32-unknown-unknown",
+          "profile": "check",
+          "features": "browser-core; browser-repair; browser-passwords; browser-wallet",
+          "environment": "local Rust",
+          "required": false,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "not-run",
+          "run": "not-run",
+          "runner": null,
+          "checks": "Separate feature checks and lints not run.",
+          "evidence": "No qualifying evidence for d2dad4a."
+        },
+        {
+          "package": "mhfe-fuzz",
+          "target": "x86_64-unknown-linux-gnu",
+          "profile": "ASan",
+          "features": "four fuzz targets",
+          "environment": "Linux x86-64, nightly-2026-11-13; cargo-fuzz 0.13.2",
+          "required": true,
+          "revision": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50",
+          "clippy": "not-run",
+          "link": "blocked",
+          "run": "not-run",
+          "runner": "native",
+          "checks": "Build interrupted; zero seconds on each of address, phrases, http and passwords.",
+          "evidence": "local: docs/audits/AUD-057-evidence/fuzz-build-retry.log"
+        }
+      ],
+      "findings": [
+        {
+          "id": "AUD-057-SEC001",
+          "category": "SEC",
+          "kind": "finding",
+          "title": "The scroll screen treats requested page closure as guaranteed",
+          "severity": "medium",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "src/bin/mhfe/scroll.rs:31–58, 130–181",
+            "README.md:253–257",
+            "SECURITY.md:152–158",
+            "docs/releases/v0.8.0.md:48–51"
+          ],
+          "reproduction": "Source trace against secret-protection-core 0.3.1: follow a permission change refused by the OS during buffer construction, append or the read guard's drop. No fault was injected.",
+          "expected": "If closure is mandatory, confirm it when first requested and again after each use; otherwise state that it is best effort. Distinguish ordinary cleanup from process exit.",
+          "observed": "The dependency preserves the last access mode when closure is refused, and documents is_closed() as the check. MHFE only uses is_locked() on the runtime path. Closing can therefore fail with pages readable or read/write. Reopening for a wipe may abort if the OS refuses write access; Ctrl+C uses process::exit rather than dropping the scroll buffers.",
+          "impact": "The promised page-level defense in depth can be absent while the person reads or while later passwords are processed. No cross-process reader was demonstrated; the documented process-isolation controls remain separate.",
+          "evidence": "ClosedSecret::State::close, ClosedSecret::is_closed, ClosedSecret::open and the drop guards in the pinned crate (src/protect/closed.rs:34–40, 121–125, 155–174, 202–228); terminal.rs:419–449 exits after terminal restoration. SECURITY.md:95–96 already limits the guarantee for Ctrl+C generally. CORE-56.",
+          "recommendedFix": "Choose a checked refusal or a clearly reported best-effort closure policy. State the Windows trade-off and the conditions under which wipe runs.",
+          "requiredVerification": "Test initial and repeated closure, permission refusal, normal drop and handled cancellation with public fixtures. Verify the policy separately on Linux, macOS and Windows."
+        },
+        {
+          "id": "AUD-057-ARC001",
+          "category": "ARC",
+          "kind": "finding",
+          "title": "Each scroll redraw retains and recursively opens an uncapped set of buffers",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "src/bin/mhfe/decrypt.rs:308–322",
+            "src/bin/mhfe/scroll.rs:31–58, 103–105, 141–181"
+          ],
+          "reproduction": "Source trace: the private prompt accepts another password for as long as the person chooses; each redraw traverses the resulting buffer chain. No high-volume run was performed.",
+          "expected": "Bound the number or total size of retained results, and keep redraw work within that bound (CORE-50).",
+          "observed": "There is no application cap on the list. Redraw walks a recursive frame per occupied buffer, retains every buffer open during width calculation and output, and recalculates the widths of all stored lines.",
+          "impact": "Interactive use with a large result history can incur excessive retained memory or stack use and slow redraws; no practical exhaustion threshold was measured.",
+          "evidence": "The only stop on the password collection loop is the person's choice; an OS memory limit is not a bound on scroll recursion or per-redraw work.",
+          "recommendedFix": "Give the history an explicit bound; use a bounded redraw traversal and do not leave offscreen buffers open while writing to the terminal.",
+          "requiredVerification": "Use public synthetic lines to test the last admissible result and refusal of the next one; verify result navigation and normal cleanup at the bound."
+        },
+        {
+          "id": "AUD-057-DOC001",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "Release notes pool test results from different commits as one candidate result",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "affected": [
+            "docs/releases/v0.8.0.md:183–192",
+            "docs/audits/0.8.0.md (AUD-053 through AUD-056)"
+          ],
+          "reproduction": "Compare the release note's test claims with the reviewed commit and command ledger for each cited audit.",
+          "expected": "Credit a command or runtime assertion to the exact snapshot and artifact it checked; label historical evidence separately.",
+          "observed": "The prose groups debug/release, ASan, browser checks and 30 minutes per fuzz target under 'the release candidate'. The 30-minute fuzz runs were on 5e50050, the ASan run reported by AUD-056 was on 58c16e8, and AUD-053 recorded a release-test failure.",
+          "impact": "The notes make earlier runs, with different outcomes and scope, look like a single clean evidence record for d2dad4a.",
+          "evidence": "AUD-053 target matrix and executed checks; AUD-056 release decision and asan-documented ledger. Neither reviewed commit is d2dad4a.",
+          "recommendedFix": "Attribute each historical run by commit and give the current candidate only its own verified results.",
+          "requiredVerification": "Compare every retained release-note claim to a command ledger and target row for the named SHA."
+        }
+      ],
+      "observations": [],
+      "grants": [
+        {
+          "location": "src/bin/mhfe/main.rs:302–314; src/bin/mhfe/protect.rs:84–103",
+          "grant": "Standard descriptors and preopened private terminal retained across isolation",
+          "purpose": "Read answers and draw on a private terminal after new opens are restricted.",
+          "admits": "Access through retained streams; the parent can retain the other ends; the controlling-terminal exception and remaining platform requirements are documented in SECURITY.md.",
+          "narrowestForm": "Close inherited channels, retain only the standard streams and prepared terminal, and check the reported protections before reading secrets.",
+          "whyNoNarrower": "The later private screen cannot open the terminal after isolation; no other descriptor is required for it.",
+          "order": "Swap check, inherited-descriptor closure, terminal preparation, isolation and census, stop handler and startup checks, then user secrets. Static trace only."
+        },
+        {
+          "location": "src/bin/mhfe/scroll.rs:31–58, 130–181",
+          "grant": "Change scroll-buffer pages from inaccessible to readable or read/write",
+          "purpose": "Append text, display the viewport and wipe before normal release.",
+          "admits": "Every byte of the affected page is accessible while it is open. Redraw keeps all buffers readable for the duration of its inner callback and terminal writes.",
+          "narrowestForm": "Open only buffers that need access and verify closure or report its refusal. Windows cannot close and keep the lock.",
+          "whyNoNarrower": "Writing and wiping require write access; result layout and output require read access, not write access.",
+          "order": "Append guard scopes precede other recoveries; read guard scopes precede waiting for the next key; normal drop precedes leaving the screen.",
+          "findingId": "AUD-057-SEC001"
+        },
+        {
+          "location": "src/bin/mhfe/serve.rs; src/bin/mhfe/serve_http.rs; packaging/mhfe-fast-mode.py",
+          "grant": "Local HTTP server and browser opener",
+          "purpose": "Open a checksum-checked public page in fast mode with cross-origin isolation.",
+          "admits": "Other local callers can reach the loopback server and request public HTML; the OS browser opener runs outside the CLI isolation boundary.",
+          "narrowestForm": "Loopback bind, exact Host, one route, GET/HEAD, bounded reads/writes; no secret input is accepted by the server.",
+          "whyNoNarrower": "Browser fast mode needs the cross-origin-isolation headers; the existing file mode offers a separate no-listener path.",
+          "order": "Verify page before serving; the opener gets no terminal streams and on Unix starts a separate session."
+        },
+        {
+          "location": "web/runtime.js; web/worker-runtime.js; web/argon2-engine.js",
+          "grant": "Blob worker, WebAssembly and threaded shared memory in fast mode",
+          "purpose": "Run offline operations and the parallel Argon2 lanes outside the page's main thread.",
+          "admits": "The worker can read its operation inputs; the lane workers can read/write the shared heap. Neither layout hides inputs from the host page or browser.",
+          "narrowestForm": "Build-ID match, explicit operation table, one operation worker, and embedded worker/module sources; unthreaded mode outside cross-origin isolation.",
+          "whyNoNarrower": "Parallel lanes require a shared heap; the default single-threaded path does not grant one.",
+          "order": "Select compatible build and worker, perform the operation, wipe reachable input buffers before success/error reply, then terminate; forced termination cannot guarantee wiping."
+        }
+      ],
+      "remediation": [
+        {
+          "id": "AUD-057-SEC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Source finding; no fix or verification run."
+        },
+        {
+          "id": "AUD-057-ARC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Source finding; no fix or verification run."
+        },
+        {
+          "id": "AUD-057-DOC001",
+          "status": "open",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Source finding; no fix or verification run."
+        }
+      ],
+      "limitations": [
+        "The full Linux debug suite stopped after 21 thermal pauses (CPU peak 95 °C) and sustained swap writes; release tests, full terminal coverage, current Clippy matrix, xtask checks, and ASan/Miri were not completed. Retry in a cool, stable host environment; a targeted pass is not a suite pass.",
+        "Run required ARM64 Linux, GNU Windows, Intel macOS, Apple silicon macOS, and Rosetta tests on those native environments. The Mach arithmetic test on Linux does not run host_statistics64 or measure page units under Rosetta.",
+        "Build the full browser package and run the pinned Chrome/Firefox suites and native parity, then independently compare canonical Docker and local artifacts. Active disk swap prevented the canonical build. The independent WASM probe did not execute the shell helper that uses dynamically constructed assignments, Emscripten, packaging, or browser acceptance.",
+        "Pre-tag phase only: no tag move, CI dispatch, release, signing, attestation, fresh external advisory fetch, or published-artifact verification. Existing canonical Linux tarballs name 436f655. Neither their results nor those from earlier rounds are credited here.",
+        "The pre-release V2 fuzz budget is 1800 seconds per target, the release workflow uses 90, and the wall ceiling for this round is 30 per target including shutdown. Fuzz preparation could not finish; no target ran. The full-sized vector and browser suites were not run.",
+        "No finding was remediated. No independent reviewer or complete source/unsafe sweep is claimed. Checks marked blocked have remaining work; not-applicable entries are features absent from this repository."
+      ],
+      "coverageLedger": [
+        {
+          "checkId": "CHECK-SEC-001",
+          "group": "Threat model and secret ownership",
+          "outcome": "blocked",
+          "evidence": "Traced terminal password, passphrase, phrase, ClosedSecret and worker ownership; did not complete release-wide exceptional-path and byte-copy checks."
+        },
+        {
+          "checkId": "CHECK-SEC-002",
+          "group": "Secret Vault, CSP, sandbox, and transport",
+          "outcome": "blocked",
+          "evidence": "Reviewed command isolation order and loopback COOP/COEP/CSP and worker Blob design. No native sandbox or browser acceptance run for this snapshot."
+        },
+        {
+          "checkId": "CHECK-SEC-003",
+          "group": "Network egress and secret guards",
+          "outcome": "blocked",
+          "evidence": "CLI isolates secret-bearing commands; the launcher serves only local public page bytes; browser glue is transformed to remove network loading. No proof on freshly built artifacts."
+        },
+        {
+          "checkId": "CHECK-SEC-004",
+          "group": "Randomness, encryption, and authentication",
+          "outcome": "blocked",
+          "evidence": "Reviewed OS/browser randomness interfaces, pinned native and browser Argon2 paths, and recovery verification boundaries. Partial debug evidence only; no full-cost vector replays or independent algorithm review."
+        },
+        {
+          "checkId": "CHECK-SEC-005",
+          "group": "Secret lifecycle and exceptional paths",
+          "outcome": "blocked",
+          "evidence": "Traced normal screen drop, Ctrl+C/SIGHUP, refusal to reopen, and Windows lock/close trade-off. Closure is not checked at runtime (AUD-057-SEC001); cancellation and interrupted draws lack complete runtime evidence."
+        },
+        {
+          "checkId": "CHECK-SEC-006",
+          "group": "Browser injection, persistence, and sensitive APIs",
+          "outcome": "blocked",
+          "evidence": "Reviewed worker ownership and own-property dispatch, build-ID checking, and secret buffers. No fresh package runtime, CSP negatives, storage or injection acceptance."
+        },
+        {
+          "checkId": "CHECK-SEC-007",
+          "group": "Read-only guarantees and availability bounds",
+          "outcome": "blocked",
+          "evidence": "Source review of search limits, loopback request/deadline limits and bounded inputs. The decrypt scroll buffer remains unbounded by password count (AUD-057-ARC001). Runtime coverage incomplete."
+        },
+        {
+          "checkId": "CHECK-SEC-008",
+          "group": "Grants and mechanisms",
+          "outcome": "blocked",
+          "evidence": "Recorded grants at CLI setup, scroll, loopback and worker boundaries; no complete per-target dependency filter/grant audit."
+        },
+        {
+          "checkId": "CHECK-SEC-009",
+          "group": "Rust soundness on every target",
+          "outcome": "blocked",
+          "evidence": "Captured cfg for seven triples and an unsafe inventory. Reviewed Mach ABI, windows memory query and selected terminal calls; no complete unsafe ledger or release assembly analysis."
+        },
+        {
+          "checkId": "CHECK-SEC-010",
+          "group": "Processes, IPC and the same-user attacker",
+          "outcome": "blocked",
+          "evidence": "Reviewed standard-stream and prepared-terminal assumptions, snapshot isolation startup order and owned child roles. Did not complete platform endpoint/principal checks."
+        },
+        {
+          "checkId": "CHECK-FUN-001",
+          "group": "BIP39, entropy, and seed interpretation",
+          "outcome": "blocked",
+          "evidence": "BIP39 phrase validation, normalized input and seed/fingerprint boundaries inspected; shared validation cases passed, but the complete native/full-cost run is missing."
+        },
+        {
+          "checkId": "CHECK-FUN-002",
+          "group": "HD derivation and every coin/profile",
+          "outcome": "blocked",
+          "evidence": "Reviewed single-key BIP32 and reference scope, profile-specific paths and local search limits. No complete replay across all coins/profiles on built targets."
+        },
+        {
+          "checkId": "CHECK-FUN-003",
+          "group": "BIP85, BIP38, messages, and Silent Payments",
+          "outcome": "not-applicable",
+          "evidence": "MHFE does not implement BIP85, BIP38, message signing or Silent Payments."
+        },
+        {
+          "checkId": "CHECK-FUN-004",
+          "group": "Scripts, descriptors, Miniscript, and multisig",
+          "outcome": "not-applicable",
+          "evidence": "Single-key address construction is covered by FUN-002; there is no descriptor, Miniscript, multisig or script-import feature."
+        },
+        {
+          "checkId": "CHECK-FUN-005",
+          "group": "Transactions, PSBT version context, and commitments",
+          "outcome": "not-applicable",
+          "evidence": "No transaction or PSBT import, signing or commitment feature."
+        },
+        {
+          "checkId": "CHECK-FUN-006",
+          "group": "Recovery and backup formats",
+          "outcome": "blocked",
+          "evidence": "Reviewed recovery/rekey confirmation, repair formats, published-round wiring and spec pin; no full-cost replays or all-platform interoperability result."
+        },
+        {
+          "checkId": "CHECK-FUN-007",
+          "group": "Discovery, providers, proofs, and accounting",
+          "outcome": "not-applicable",
+          "evidence": "No chain provider, balances, proofs or accounting. Offline wallet-reference scanning belongs to FUN-002."
+        },
+        {
+          "checkId": "CHECK-API-001",
+          "group": "Actual dependency call contracts",
+          "outcome": "blocked",
+          "evidence": "Checked actual pinned ClosedSecret, libc/Mach and Argon2 bridge contracts; remaining upstream/runtime contracts are not fully verified."
+        },
+        {
+          "checkId": "CHECK-API-002",
+          "group": "Async state, cancellation, and revisions",
+          "outcome": "blocked",
+          "evidence": "Traced worker start and termination, callback error routing, and terminal locks. No fresh browser or completed terminal acceptance."
+        },
+        {
+          "checkId": "CHECK-API-003",
+          "group": "Public export schema and monetary fidelity",
+          "outcome": "not-applicable",
+          "evidence": "No monetary exports or accounting schema. Container and repair output interoperability belongs to API-004."
+        },
+        {
+          "checkId": "CHECK-API-004",
+          "group": "Encoding and import/export interoperability",
+          "outcome": "blocked",
+          "evidence": "Checked repair/card and container boundary wiring and spec revision. No fresh reference-implementation exchange or complete fixture replay."
+        },
+        {
+          "checkId": "CHECK-API-005",
+          "group": "Platform fallbacks and boundary inputs",
+          "outcome": "blocked",
+          "evidence": "Reviewed Mach page arithmetic/ABI, hidden-input restoration, and terminal output error propagation. Two memory arithmetic tests passed on Linux; the actual Darwin query and platform boundary exercises were not run."
+        },
+        {
+          "checkId": "CHECK-BLD-001",
+          "group": "Manifest, flags, and feature composition",
+          "outcome": "blocked",
+          "evidence": "Recorded locked native/fuzz manifests and cfg inventory, and traced four browser feature entry points; complete feature combination and package checks absent."
+        },
+        {
+          "checkId": "CHECK-BLD-002",
+          "group": "Matrix depth and runtime sampling",
+          "outcome": "blocked",
+          "evidence": "Compared target lists and workflow definitions; native runtime, build and target lint evidence are kept separate below."
+        },
+        {
+          "checkId": "CHECK-BLD-003",
+          "group": "Lockfiles, source provenance, and licenses",
+          "outcome": "passed",
+          "evidence": "Checked lockfile digests, pinned spec, documented Argon2 SHA-256 list and local cargo audit/deny for both lockfiles; not a refreshed advisory or upstream byte fetch."
+        },
+        {
+          "checkId": "CHECK-BLD-004",
+          "group": "Canonical WASM and Docker bytes",
+          "outcome": "blocked",
+          "evidence": "Explicit release-flag Cargo link and bindgen 0.2.130 probe passed. The unstripped module contains producers; the stripped module does not, contains the canonical rustc source prefix, and equals existing dist/runtime/mhfe.wasm with only its build stamp removed. Full package provenance and Docker/local equality are not established; existing canonical archives identify 436f655."
+        },
+        {
+          "checkId": "CHECK-BLD-005",
+          "group": "Artifacts, CI, and release workflows",
+          "outcome": "blocked",
+          "evidence": "Eight action pins verified; release dependency/order and permissions read. No current-commit CI, signed artifacts, attestation or download verification."
+        },
+        {
+          "checkId": "CHECK-BLD-006",
+          "group": "Every target linked and run",
+          "outcome": "blocked",
+          "evidence": "Full Linux debug run interrupted. No required cross-platform runner result for this snapshot; see the target matrix."
+        },
+        {
+          "checkId": "CHECK-BLD-007",
+          "group": "Dynamic analysis minimum",
+          "outcome": "blocked",
+          "evidence": "Fuzz build retry stopped by thermal admission controls; no targets ran. Complete ASan, Miri, TSan, careful, extra lint, model-checking, coverage and prescribed 30-minute fuzz evidence absent; 30-second wall ceiling applies per target."
+        },
+        {
+          "checkId": "CHECK-UI-001",
+          "group": "Real files and representative viewports",
+          "outcome": "blocked",
+          "evidence": "Reviewed standalone versus loopback composition and pinned runner definitions; no current browser package/viewport acceptance."
+        },
+        {
+          "checkId": "CHECK-UI-002",
+          "group": "Navigation, inputs, and state preservation",
+          "outcome": "blocked",
+          "evidence": "Reviewed terminal multi-password flow and browser callback routing; no complete runtime navigation, refresh or state-preservation run."
+        },
+        {
+          "checkId": "CHECK-UI-003",
+          "group": "Secret visibility, help, QR, and accessibility",
+          "outcome": "blocked",
+          "evidence": "Reviewed private-screen behavior, browser visibility limits and cancellation wording; no complete terminal/browser keyboard or accessibility run. No QR feature in this repository."
+        },
+        {
+          "checkId": "CHECK-ARC-001",
+          "group": "Ownership, imports, and composition seams",
+          "outcome": "blocked",
+          "evidence": "Reviewed library/CLI/worker boundaries, browser entry points, and native delegation; source trace not exhaustive."
+        },
+        {
+          "checkId": "CHECK-ARC-002",
+          "group": "Dead code, duplication, and false positives",
+          "outcome": "blocked",
+          "evidence": "Reviewed vendored C compilation list and deliberate HTTP/worker copies. No full cfg/dead-code and copies gate evidence."
+        },
+        {
+          "checkId": "CHECK-ARC-003",
+          "group": "Comments, tests, and production-path fidelity",
+          "outcome": "blocked",
+          "evidence": "Read public fixture wiring; four Linux scroll tests passed, including repeated closure and lock reentry. OS-refusal and native platform acceptance remain untested."
+        },
+        {
+          "checkId": "CHECK-ARC-004",
+          "group": "Workspace coding rules on the whole snapshot",
+          "outcome": "blocked",
+          "evidence": "Rust formatting passed; CORE-50/56 concerns recorded. Whole-snapshot rule walk and complete gates not done."
+        },
+        {
+          "checkId": "CHECK-DOC-001",
+          "group": "User-facing capability and safety descriptions",
+          "outcome": "blocked",
+          "evidence": "Compared README, CLI and SECURITY wording with scroll and termination paths. Record protection caveats (AUD-057-SEC001). Remaining document claims not fully reverified."
+        },
+        {
+          "checkId": "CHECK-DOC-002",
+          "group": "Commands, metadata, links, and legal materials",
+          "outcome": "blocked",
+          "evidence": "Checked release pins, Rust tool versions, vendor permissions and metadata locations; no full published link/legal or shipped command replay."
+        },
+        {
+          "checkId": "CHECK-DOC-003",
+          "group": "Audit records and evidence consistency",
+          "outcome": "blocked",
+          "evidence": "Compared historical evidence revision and audit entries to the release notes (AUD-057-DOC001). No fresh tagged evidence."
+        },
+        {
+          "checkId": "CHECK-DOC-004",
+          "group": "Claims per target",
+          "outcome": "blocked",
+          "evidence": "Mapped Rosetta, Unix and Windows scroll claims, platform runner expectations and browser limits. Target runtime claim evidence incomplete."
+        }
+      ]
     }
   ],
   "register": [
@@ -5042,6 +6684,45 @@
       "relatedIds": [
         "AUD-054-BLD001"
       ]
+    },
+    {
+      "id": "AUD-057-SEC001",
+      "severity": "medium",
+      "status": "fixed",
+      "title": "The scroll screen treats requested page closure as guaranteed",
+      "foundIn": {
+        "auditId": "AUD-057",
+        "commit": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Fixed in the working tree whose diff against d2dad4a (docs/audits left out) has SHA-256 5808e10e117c39e4bb7aeaf8d6166bb434ee26c613f4310ac8229d1abe33641a, to be committed with this record. scroll.rs asks for the closing and checks it: after a buffer is made, after each line kept and after each redraw, a buffer must read back closed, or on Windows locked and open (closed_as_asked); otherwise terminal::note_open warns once, as note_unlocked does for the lock. README, SECURITY.md and the notes now call the closing asked for, say MHFE warns when it is refused, name the Windows trade-off, and say that a cancel ends without the wipe. Tests kept_lines_wait_in_closed_pages and a_page_reads_only_its_own_lines assert closed pages after keeping and after reading on Unix; a refusal by the system could not be injected, as secret-protection-core 0.3.1 has no hook for it. cargo fmt, dprint, code-rules, copies, Clippy for Linux, both macOS targets and windows-gnu, cargo test (266 + 127 + 3 + 4) and the terminal suite on the release build passed (tmp/canonical-0.8.0/aud057-fix-checks.log (local)). Not yet run on macOS or Windows themselves; the next round verifies."
+    },
+    {
+      "id": "AUD-057-ARC001",
+      "severity": "low",
+      "status": "fixed",
+      "title": "Each scroll redraw retains and recursively opens an uncapped set of buffers",
+      "foundIn": {
+        "auditId": "AUD-057",
+        "commit": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Fixed in the working tree whose diff against d2dad4a (docs/audits left out) has SHA-256 5808e10e117c39e4bb7aeaf8d6166bb434ee26c613f4310ac8229d1abe33641a, to be committed with this record. decrypt takes at most 16 passwords (MOST_PASSWORDS; the question is not asked after the sixteenth, and a hint says so; test at_most_sixteen_passwords_are_taken). A redraw measures the buffers one after another and then opens only the buffers of the lines it writes, one at a time, with no recursion (line_rows, write_lines; tests the_lines_shown_fill_the_room_from_the_top and a_page_reads_only_its_own_lines). README, CLI.md and SECURITY.md name the bound. cargo fmt, dprint, code-rules, copies, Clippy for Linux, both macOS targets and windows-gnu, cargo test (266 + 127 + 3 + 4) and the terminal suite on the release build passed (tmp/canonical-0.8.0/aud057-fix-checks.log (local)). Not yet run on macOS or Windows themselves; the next round verifies."
+    },
+    {
+      "id": "AUD-057-DOC001",
+      "severity": "low",
+      "status": "fixed",
+      "title": "Release notes pool test results from different commits as one candidate result",
+      "foundIn": {
+        "auditId": "AUD-057",
+        "commit": "d2dad4a6c2a642e2d1e6b3891d551df7279dda50"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "Fixed in the working tree whose diff against d2dad4a (docs/audits left out) has SHA-256 5808e10e117c39e4bb7aeaf8d6166bb434ee26c613f4310ac8229d1abe33641a, to be committed with this record. The Reviews section of docs/releases/v0.8.0.md names the commit each round checked (5e50050, 652ea1b, 08cdf6b, 58c16e8, d2dad4a), credits a run only to the commit it was made on, and leaves the runs of the commit released to its own audit; the sentence that pooled them is gone. dprint passed."
     }
   ]
 }

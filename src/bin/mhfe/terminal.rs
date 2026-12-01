@@ -38,13 +38,29 @@ pub(crate) const LINE_CAPACITY: usize = mhfe::memory::TYPED_LINE_BYTES;
 /// locked, that the secret in it may reach swap: the startup summary told what its probe found,
 /// and memory locked by later buffers counts against the same limit (AUD-016-SEC002).
 pub(crate) fn note_unlocked(locked: bool) {
-    use std::sync::atomic::{AtomicBool, Ordering};
     static SAID: AtomicBool = AtomicBool::new(false);
-    if !locked && !SAID.swap(true, Ordering::Relaxed) {
-        style::warn_now(
-            "This secret's memory could not be locked, so it may reach swap.",
-            "",
-        );
+    note_once(
+        &SAID,
+        locked,
+        "This secret's memory could not be locked, so it may reach swap.",
+    );
+}
+
+/// Says once, when the system did not close the pages of lines a screen keeps (scroll.rs) between
+/// uses, that it did not: the closing is asked for, and a system may refuse it (AUD-057-SEC001).
+pub(crate) fn note_open(closed: bool) {
+    static SAID: AtomicBool = AtomicBool::new(false);
+    note_once(
+        &SAID,
+        closed,
+        "This secret's memory could not be closed between uses.",
+    );
+}
+
+/// Warns with `warning` where `held` is false, the first time `said` hears of it.
+fn note_once(said: &AtomicBool, held: bool, warning: &str) {
+    if !held && !said.swap(true, Ordering::Relaxed) {
+        style::warn_now(warning, "");
     }
 }
 

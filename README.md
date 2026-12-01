@@ -247,14 +247,16 @@ container or a same-length container of exactly that length.
 
 At a private terminal, after the first password and the question about the original wallet's
 BIP39 passphrase, MHFE offers to recover now or add another password, and again after each one
-added. Each password has its own PIM and memory level; Enter accepts the **first password's
-settings**. All questions come before the work.
+added, up to 16 passwords. Each password has its own PIM and memory level; Enter accepts the
+**first password's settings**. All questions come before the work.
 
 Each result appears under its password as soon as it is recovered, so you can read it while the next
 recovery runs. Once all are finished, scroll with the arrow keys or Page Up and Page Down; the mouse
 wheel also works in terminals that translate it to those keys. Enter or Escape clears the screen.
-MHFE keeps the scrollable lines in memory it attempts to lock, which Linux and macOS close to every
-access between redraws, and wipes them when the screen closes.
+MHFE keeps the scrollable lines in memory it attempts to lock, asks Linux and macOS to close it to
+every access between redraws, and warns if either is refused; Windows keeps it locked and open, as
+it unlocks a page it closes. The lines are wiped when the screen closes; a cancel ends the tool
+without that wipe, and the system reclaims the memory.
 
 MHFE first tries to reserve the memory needed by the highest selected level. If that fails, it can
 continue with the first password's level; recoveries needing more memory are skipped, with an
