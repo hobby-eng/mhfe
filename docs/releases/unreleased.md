@@ -27,30 +27,36 @@ container made with 0.4.0 to 0.7.0 opens as before.
   longer re-exports `CANCELLED` and the type `MhfeCancelled`, which none of its methods returns;
   take them from `runtime/runtime.js` where a page needs them.
 - **Rust library:** the module `word_wishes`; `PhraseDraw`, `NewPhrase`, `require_same_passphrase`,
-  `NEW_ENTROPY_BYTES`, `DRAW_REPORT_INTERVAL` and `DRAW_LIMIT_FACTOR` of `wallet_check`; and the
-  argument of `self_check::sets::wallet()`, which takes no random source now.
+  `NEW_ENTROPY_BYTES`, `DRAW_REPORT_INTERVAL` and `DRAW_LIMIT_FACTOR` of `wallet_check`; the
+  argument of `self_check::sets::wallet()`, which takes no random source now; and
+  `engine::swap_forbidden`, which is `secret_protection_core::swap_forbidden` now.
   `wallet_check::verify`, `phrase_passes` and `require_passphrase` stay.
 
 ## Security
 
 - **The terminal, the private screen and a script's answers are secret-protection-core's.** It
   switches the terminal for every prompt and list and reads the switch back. Keys typed before a
-  prompt appears are dropped, and Ctrl+C no longer drops output, such as a private screen's
-  clearing. The private screen is its session, whose terminal a command opens before isolation. A
-  script's answer is read one byte at a time. MHFE keeps its line editor, hints and menus.
+  prompt appears are dropped, and Ctrl+C at a prompt or list no longer drops output, such as a
+  private screen's clearing. The private screen is its session, whose terminal a command opens
+  before isolation; where it cannot, as after `su` to another user, a command acts as on a
+  terminal without a private screen, and so refuses a password made by MHFE or several passwords
+  to decrypt with. A script's answer is read one byte at a time. MHFE keeps its line editor, hints
+  and menus; a terminal that carries out no control sequences, such as one with `TERM=dumb`, shows
+  a public answer once Enter is pressed.
 - **Freed memory is wiped:** the program and the browser package use secret-protection-core's
   allocator, which wipes every block before freeing it, so copies a library makes of a secret do
   not stay behind.
 - **Argon2's threads run on protected stacks** on Linux and macOS (mhfe-core 0.4.0): locked where
-  the lock limit allows, out of core dumps and child processes, and wiped when the work ends.
+  the lock limit allows, out of child processes, on Linux out of core dumps too, and wiped when the
+  work ends.
 - **A command gives up its controlling terminal** on Linux and macOS, so code in it cannot type
   commands that the shell would run, which macOS's sandbox allowed. Ctrl+C still reaches it.
 - **A command limits its memory** on Linux and Windows to what the computer had free at its start
   plus 256 MiB, so a runaway allocation ends it rather than pushing secrets out to swap.
 - **Any swap now leads to the scope without swap** on Linux, zram included, and
   secret-protection-core tells encrypted swap apart, dm-crypt also under LVM or RAID.
-- **Windows warns at every reservation of Argon2's memory** that it can reach the page file or an
-  error report, as the threads' stacks always can there. Before, it asked only when the work area
+- **Windows warns whenever a command reserves Argon2's memory for a secret** that it can reach the
+  page file or an error report, as the threads' stacks always can there. Before, it asked only when the work area
   was not locked; a question now would stop every script.
 - **A password or passphrase that the system has no memory for is refused** instead of ending the
   program (mhfe-core 0.4.0).

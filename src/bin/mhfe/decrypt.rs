@@ -220,6 +220,13 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
     // Each phrase appears on a private screen as soon as it is recovered, under the progress; the
     // screen is cleared once the person is done.
     let screen = terminal::PrivateScreen::enter_to_show(&input);
+    // Several passwords are taken only where a private screen can show them (add_passwords); one
+    // that still could not be entered shows none of them, nor their phrases (AUD-053-SEC003).
+    if passwords.len() > 1 && !screen.shows_privately() {
+        return Err(Failure::internal(
+            "The private screen did not open: no seed phrase was recovered.",
+        ));
+    }
     let showing = Showing {
         length,
         passphrase: &passphrase,

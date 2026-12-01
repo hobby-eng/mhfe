@@ -197,7 +197,9 @@ fn stopped_without(session: &mut Session, label: &str, questions: &[&[u8]]) -> R
 
 /// `mhfe decrypt` where no private screen can be opened, as with TERM=dumb, takes one password
 /// without the question about another, asks about the passphrase, numbered, and goes on to the
-/// memory reservation, where the capped run stops.
+/// memory reservation, where the capped run stops. The container, typed with a character taken
+/// back, shows once Enter is pressed, with none of the control sequences that would redraw it,
+/// which a dumb terminal shows as text (AUD-053-UI002).
 fn one_password_without_a_private_screen() -> Result<(), Failure> {
     let label = "decrypt, TERM=dumb";
     let mut session = Session::start(Start {
@@ -206,10 +208,18 @@ fn one_password_without_a_private_screen() -> Result<(), Failure> {
         ..Start::of(&["decrypt", "--pim", "0"])
     })?;
     session.wait(b"original seed phrase: ")?;
+    let start = session.output.len();
     session.answer(
-        format!("{}\r", container()).as_bytes(),
+        &join(&[container().as_bytes(), b"x", BACKSPACE, ENTER]),
         &[b"Container password (hidden): "],
     )?;
+    let answered = &session.output[start..];
+    ensure(count(answered, container().as_bytes()) == 1, || {
+        format!("{label}: the container was not shown once")
+    })?;
+    ensure(!contains(answered, b"\x1b["), || {
+        format!("{label}: control sequences were written")
+    })?;
     session.answer(
         &join(&[SECRET, ENTER]),
         &[SOURCE_PASSPHRASE_ASKED, b"Choice [1]: "],

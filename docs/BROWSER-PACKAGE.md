@@ -998,14 +998,14 @@ secret of more than 8192 bytes with `SECRET_TOO_LONG`, any copy made of it wiped
 the Argon2 bridge overwrite the copies they hold of these bytes, the keys and the encryption blocks,
 as far as WebAssembly allows. The module's allocator wipes every block of its memory before it frees
 it (secret-protection-core's `ZeroingAllocator`), so copies its libraries make are wiped once freed.
-Every worker is terminated when its operation or session ends. A
-cancelled operation, a session of hidden wallets closed while it opens a wallet, a page callback
-that fails (`CALLBACK_FAILED`), `PACKAGE_MISMATCH` and a message that could not be sent to the
-worker terminate the worker instead, as soon as it has loaded the WebAssembly if it is still loading
-it: the browser frees that memory without overwriting it. A rekey that waits for the owner's answer
-or for `onConfirmAgain`, and a check that waits for the answer of `onNoLength`, keep their worker
-with what it recovered until the page answers. What reaches the page is a JavaScript string, which
-the browser cannot erase: a password typed into a page, a recovered phrase, a generated password,
-the words of a check word review, the phrase of an owner confirmation and the phrases of hidden
-wallets. Pass passwords and passphrases as `Uint8Array` where possible, keep phrases and passwords
-on screen only as long as needed, and close the tab afterwards.
+Every worker is terminated when its operation or session ends. A cancelled operation, a session of
+hidden wallets closed while it opens a wallet, a page callback that fails (`CALLBACK_FAILED`),
+`PACKAGE_MISMATCH` and a message that could not be sent to the worker terminate the worker instead,
+as soon as it has loaded the WebAssembly if it is still loading it: the browser frees that memory
+without overwriting it. A rekey that waits for the owner's answer or for `onConfirmAgain`, and a
+check that waits for the answer of `onNoLength`, keep their worker with what it recovered until the
+page answers. What reaches the page is a JavaScript string, which the browser cannot erase: a
+password typed into a page, a recovered phrase, a generated password, the words of a check word
+review, the phrase of an owner confirmation and the phrases of hidden wallets. Pass passwords and
+passphrases as `Uint8Array` where possible, keep phrases and passwords on screen only as long as
+needed, and close the tab afterwards.

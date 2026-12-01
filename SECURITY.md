@@ -32,8 +32,9 @@ Redirected output or output to another terminal does not qualify.
 
 secret-protection-core switches the terminal for every prompt and list: echo and the terminal's
 own line editing go off, and the settings are read back before anything is read. MHFE edits the
-line itself. Its `PrivateScreen` session draws and clears the alternate screen, and a command
-opens that terminal before isolation, which would refuse it afterwards.
+line itself. Its `PrivateScreen` session switches to, clears and leaves the alternate screen, and
+a command opens that terminal before isolation, which would refuse it afterwards; where it cannot,
+as after `su` to another user, a command acts as on a terminal without a private screen.
 
 Password input preserves characters for validation rather than silently removing controls.
 Backspace, Ctrl+U, Enter, Ctrl+D on an empty line and Ctrl+C have their editing or cancellation
@@ -43,12 +44,13 @@ Keys typed before a prompt or list appears are dropped. Unread input left by a p
 when the prompt or list ends, so it cannot answer the next question or reach the shell; a key that
 arrives after that goes to whatever reads next.
 
-Terminal settings and the private screen are restored on handled cancellation. SIGTERM and a
-closed terminal stop the tool like Ctrl+C; Ctrl+\\ and Ctrl+Z do so too, but at a prompt for a
-secret or words and in a list, where they are characters for validation or ignored. The terminal suite covers input and restoration in a
-pseudo-terminal on Linux and macOS and a pseudo-console on Windows. The menu also restores the
-terminal after a command crashes or is killed; a standalone process killed without cleanup cannot
-do that itself. See [terminal controls](docs/CLI.md#terminal-input-and-cancellation).
+Terminal settings and the private screen are restored on handled cancellation. SIGTERM and a closed
+terminal stop the tool like Ctrl+C; Ctrl+\\ and Ctrl+Z do so too, except at a prompt for a secret or
+words, where they are characters for validation, and in a list, where they are ignored. The terminal
+suite covers input and restoration in a pseudo-terminal on Linux and macOS and a pseudo-console on
+Windows. The menu also restores the terminal after a command crashes or is killed; a standalone
+process killed without cleanup cannot do that itself. See
+[terminal controls](docs/CLI.md#terminal-input-and-cancellation).
 
 ### Memory ownership and wiping
 
@@ -65,9 +67,10 @@ Longer-lived secret buffers use mhfe-core's `Secret`, reserved at a fixed size, 
 is written and unlocked after wiping. This covers typed and generated passwords, passphrases and
 their normalized forms, phrase text, recovered readings, terminal frames and scrollable results,
 BIP39 seeds, BIP32 keys, random phrase bytes, and the data blocks and keys used at each encryption
-step. The word numbers of a search for missing words and of a repair lie in secret-protection-core's
-`SecretVec`, pages of their own as a `Secret`'s are. Each buffer owns its pages. Locking is best
-effort, and a warning reports refusal.
+step. The word numbers of a phrase and the candidates of a search for missing words lie in
+secret-protection-core's `SecretVec`, pages of their own as a `Secret`'s are. Each buffer owns its
+pages. Locking is best effort, and a warning reports a `Secret` that the system did not lock; a
+`SecretVec`, under the same lock limit, is not checked.
 
 On Linux x86-64 and AArch64, `memfd_secret` is used where available. Its pages cannot be read
 directly through `/proc/PID/mem`, `process_vm_readv` or `PTRACE_PEEKDATA`, including by root.
@@ -77,15 +80,16 @@ buffers are also excluded from error reports. No memory is locked in a browser.
 Short-lived copies are wiped but not locked: words being parsed or expanded, phrase data bytes and
 seeds first returned by BIP39, temporary hashes, curve scalars, random bytes and word indexes.
 Buffers inside dependencies and copies made by the compiler in registers or on the stack are outside
-the buffer owners' control. After secret computations mhfe-core overwrites 128 KiB of the stack below
-the call, in WebAssembly too, on the main stack, and each of its four Argon2 threads overwrites its
-own after a call. On Unix those four threads run on protected stacks of 512 KiB, locked where the
-lock limit holds them, out of core dumps and child processes, and wiped when the engine ends. On
-Windows they run on ordinary stacks. A thread of its own starts each of them and waits for it, so the
-engine has eight threads there. The native engine wipes its work area on success and failure. The
-browser's Argon2, reference C code, clears the stack it used, and the rest stays in the worker's
-memory until the worker ends. These measures cannot guarantee removal of every copy made by a
-dependency, compiler, operating system or terminal.
+the buffer owners' control. After secret computations mhfe-core overwrites 128 KiB of the stack
+below the call, in WebAssembly too, on the main stack, and each of its four Argon2 threads
+overwrites its own after a call. On Unix those four threads run on protected stacks of 512 KiB,
+locked where the lock limit holds them, out of child processes, out of core dumps on Linux, where
+macOS relies on the process's own core limit, and wiped when the engine ends; a thread of its own
+starts each of them and waits for it, so the engine has eight threads there. On Windows they run on
+ordinary stacks. The native engine wipes its work area on success and failure. The browser's Argon2,
+reference C code, clears the stack it used, and the rest stays in the worker's memory until the
+worker ends. These measures cannot guarantee removal of every copy made by a dependency, compiler,
+operating system or terminal.
 
 Ctrl+C ends work immediately, including during a long round. The operating system reclaims process
 memory; the handler does not first wipe every buffer. A high PIM can make a round take hours, so
@@ -101,11 +105,11 @@ On Linux, a command handling secrets tries to forbid swap before reading them. W
 included, it restarts in a systemd user scope with `MemorySwapMax=0`, and secret-protection-core
 reads that limit back (`swap_forbidden`). This requires a systemd user session and covers the
 process's stack, heap and work area. If it cannot forbid swap, secret-protection-core's
-`unencrypted_swap` decides: swap on dm-crypt, also under LVM or RAID, and zram without disk writeback
-are accepted. Any other swap, or swap it cannot identify, requires confirmation, and a command
-without a terminal stops. With swap forbidden, insufficient RAM can cause the system to kill the
-process. The limit is read once, before the first secret; the user's other programs can lift it in
-the user's systemd afterwards.
+`unencrypted_swap` decides: swap on dm-crypt, also under LVM or RAID, and zram without disk
+writeback are accepted. Any other swap, or swap it cannot identify, requires confirmation, and a
+command without a terminal stops. With swap forbidden, insufficient RAM can cause the system to kill
+the process. The limit is read once, before the first secret; the user's other programs can lift it
+in the user's systemd afterwards.
 
 On Linux and Windows a command also limits the memory it may use for its data to what the computer
 had free at its start plus 256 MiB: a runaway allocation then ends it rather than pushing memory
@@ -113,8 +117,8 @@ that holds secrets out to swap. No limit is set where free memory is unknown or 
 a high memory level needs.
 
 macOS encrypts swap. Windows offers no per-process way to forbid its page file. MHFE tries to lock
-the work area, but the stacks of the Argon2 threads are ordinary memory there. So every command
-that reserves Argon2's memory warns that it can reach the page file or an error report.
+the work area, but the stacks of the Argon2 threads are ordinary memory there. So every command that
+reserves Argon2's memory for a secret warns that it can reach the page file or an error report.
 BitLocker, or no page file and no Windows Error Reporting, is needed to cover it. A browser page
 cannot enforce any of these controls.
 
@@ -164,8 +168,8 @@ but Android and iOS its controlling terminal, so code in it cannot type into the
 the terminal stays on its standard streams and Ctrl+C still reaches it; on Linux and Windows memory
 beyond its limit (see swap above); on Windows new executable code and DLLs that Microsoft did not
 sign. It stops before its first question when other programs could read its memory, and a warning
-names any other protection that did not take effect. The menu holds no secret and stays outside isolation so it can launch commands and the
-browser server separately.
+names any other protection that did not take effect. The menu holds no secret and stays outside
+isolation so it can launch commands and the browser server separately.
 
 ### Linux
 
@@ -251,11 +255,11 @@ macOS and Windows. The command-line tool allows it in three operating-system ada
 terminal's switching, the private screen, standard input, closing inherited descriptors and the
 swap checks are secret-protection-core's:
 
-| Module                         | Calls it owns                                                                                         |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `src/bin/mhfe/protect.rs`      | Signal routing, ending a menu child, locked-memory limits, the call that closes inherited descriptors |
-| `src/bin/mhfe/hidden_input.rs` | The terminal's size, and its settings around a menu command                                           |
-| `src/bin/mhfe/serve.rs`        | Starting the browser opener in a session of its own (`setsid`)                                        |
+| Module                         | Calls it owns                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/bin/mhfe/protect.rs`      | Signal routing, ending a menu child, locked-memory limits, the call that closes inherited descriptors, whether the process leads its session |
+| `src/bin/mhfe/hidden_input.rs` | The terminal's size, its settings around a menu command, and the Windows console's control sequences                                         |
+| `src/bin/mhfe/serve.rs`        | Starting the browser opener in a session of its own (`setsid`)                                                                               |
 
 ## Containers of the same length
 

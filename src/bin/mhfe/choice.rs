@@ -84,11 +84,14 @@ pub(crate) struct Help<'a> {
     pub show: &'a dyn Fn(),
 }
 
-/// Whether a list can be shown: it reads single keys from a terminal and draws on one.
+/// Whether a list can be shown: it reads single keys from a terminal and draws on one that carries
+/// out the control sequences that redraw it, which a Windows console is asked to do here
+/// (AUD-053-UI001).
 pub(crate) fn can_run() -> bool {
     raw_io::input_is_terminal()
         && io::stderr().is_terminal()
         && std::env::var_os("TERM").is_none_or(|term| term != "dumb")
+        && hidden_input::control_sequences()
 }
 
 /// Asks `question` and returns the index of the chosen answer, or `None` when the person pressed

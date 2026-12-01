@@ -166,10 +166,18 @@ impl Input {
                     )));
                 }
                 // Through the line editor, shown as typed: the terminal's own line mode would keep
-                // the line in its buffer and on Linux cut it after 4095 bytes.
+                // the line in its buffer and on Linux cut it after 4095 bytes. A terminal that
+                // carries out no control sequences, which redraw the line, shows it once Enter is
+                // pressed instead (AUD-053-UI002).
+                let shown = choice::can_run();
                 loop {
-                    match asked_again(hidden_input::read_line(prompt, true, Content::Answer))? {
-                        Some(Some(line)) => return Ok(line),
+                    match asked_again(hidden_input::read_line(prompt, shown, Content::Answer))? {
+                        Some(Some(line)) => {
+                            if !shown {
+                                eprintln!("{}", style::escaped(&line));
+                            }
+                            return Ok(line);
+                        }
                         // Ctrl+D on an empty line: the person closed the input.
                         Some(None) => exit_cancelled(),
                         None => *asked_again_here = true,
@@ -382,11 +390,12 @@ pub(crate) fn set_unverified_container_shown(shown: bool) {
 }
 
 /// Ctrl+C ends the tool, also in the middle of an Argon2 round that may take hours at a high PIM,
-/// once the lines it writes on the way have reached the terminal. The operating system then discards all of the tool's memory, including the
-/// Argon2 work area and every secret. If a hidden prompt has switched the echo off, the terminal
-/// is restored first, and a private screen is left. Ctrl+\, Ctrl+Z, a closed terminal (SIGHUP) and
-/// SIGTERM end it the same way, so that none leaves a secret on the screen (AUD-015-SEC004). While
-/// a command of the start menu runs, that command stops in this way and says so, not the menu.
+/// once the lines it writes on the way have reached the terminal. The operating system then
+/// discards all of the tool's memory, including the Argon2 work area and every secret. If a hidden
+/// prompt has switched the echo off, the terminal is restored first, and a private screen is left.
+/// Ctrl+\, Ctrl+Z, a closed terminal (SIGHUP) and SIGTERM end it the same way, so that none leaves
+/// a secret on the screen (AUD-015-SEC004). While a command of the start menu runs, that command
+/// stops in this way and says so, not the menu.
 pub(crate) fn stop_on_ctrl_c() {
     let handler = || {
         if !menu::pass_on_stop() {
@@ -415,11 +424,19 @@ pub(crate) fn exit_cancelled() -> ! {
 }
 
 fn end_cancelled() -> ! {
+    // A terminal that has gone, as after SIGHUP, is told nothing more: the summary's and the
+    // messages' own writes would panic there (AUD-052-SEC001, AUD-053-SEC002). On the alternate
+    // screen, under which a summary waits, a carriage return, which adds nothing to a line, tells
+    // first whether the terminal is still there; a terminal that has gone no longer reads back as
+    // one.
+    if on_alternate_screen() && io::stderr().write_all(b"\r").is_err() {
+        leave_private_screen();
+        std::process::exit(exit::CANCELLED);
+    }
     // The summary so far comes first, as when a command ends.
     flow::end_at_exit();
     leave_private_screen();
-    // A terminal that has gone, as after SIGHUP, is told nothing more: the messages' own writes
-    // would panic there (AUD-052-SEC001).
+    // Standard error that has gone otherwise, as a closed pipe.
     if writeln!(anstream::stderr()).is_err() {
         std::process::exit(exit::CANCELLED);
     }
@@ -703,11 +720,14 @@ impl PrivateScreen {
 }
 
 /// Whether a person at a terminal can be shown a secret on a private screen: standard input,
-/// output and error are the terminal, output and error the same one, and it can switch screens.
-/// A command that must show a phrase only privately refuses otherwise, before anything secret is
-/// asked (AUD-007-SEC001).
+/// output and error are the terminal, output and error the same one, it can switch screens, and
+/// the isolation lets it be entered (protect.rs). A command that must show a phrase only privately
+/// refuses otherwise, before anything secret is asked (AUD-007-SEC001).
 pub(crate) fn can_show_privately(input: &Input) -> bool {
-    output_on_screen() && terminal_screen_possible(input) && hidden_input::control_sequences()
+    output_on_screen()
+        && terminal_screen_possible(input)
+        && hidden_input::control_sequences()
+        && protect::private_screen_possible()
 }
 
 /// Whether what goes to standard output appears on the terminal of standard error, on which the
@@ -848,7 +868,7 @@ pub(crate) fn clear_screen() {
 
 /// Clears secret-protection-core's screen where one is up, else the terminal's own; the caller
 /// holds the drawing lock.
-fn clear_screen_drawing() {
+pub(crate) fn clear_screen_drawing() {
     // A screen that cannot be cleared leaves the command nothing to do about it.
     match screen().as_ref() {
         Some(up) => {

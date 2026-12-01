@@ -23,12 +23,12 @@
 //!
 //! secret-protection-core switches the terminal ([`HiddenInput`]): on Unix and on Windows its echo
 //! and its own line editing go off, as its read-back confirms before anything is read, and this
-//! module edits the line itself, so both behave the same. A terminal's line mode would otherwise act
-//! on further keys (Ctrl+S, Ctrl+Q, Ctrl+V, Ctrl+W, Ctrl+R, Ctrl+O, Ctrl+\\, Ctrl+Z) and, on Linux,
-//! cut a line after 4095 bytes, although a valid password can take 4096 bytes before normalization
-//! (1024 characters that NFKD turns into one byte each). Ctrl+C stays a signal, whose handler puts
-//! the terminal back (terminal.rs). `cargo xtask terminal` checks this in a Unix pseudo-terminal and
-//! in a Windows pseudo-console.
+//! module edits the line itself, so both behave the same. A terminal's line mode would otherwise
+//! act on further keys (Ctrl+S, Ctrl+Q, Ctrl+V, Ctrl+W, Ctrl+R, Ctrl+O, Ctrl+\\, Ctrl+Z) and, on
+//! Linux, cut a line after 4095 bytes, although a valid password can take 4096 bytes before
+//! normalization (1024 characters that NFKD turns into one byte each). Ctrl+C stays a signal, whose
+//! handler puts the terminal back (terminal.rs). `cargo xtask terminal` checks this in a Unix
+//! pseudo-terminal and in a Windows pseudo-console.
 //!
 //! The menu that `mhfe` shows when it starts without arguments reads single keys in the same
 //! terminal mode: [`with_keys`].
@@ -81,8 +81,13 @@ impl Drop for Drawing {
     }
 }
 
-/// The lock of [`DRAWING`].
+/// The lock of [`DRAWING`]. Taken again on the thread that holds it, it would wait for itself for
+/// ever: a test build panics there instead (AUD-053-SEC001).
 pub(crate) fn drawing() -> Drawing {
+    debug_assert!(
+        !HOLDS_DRAWING.with(Cell::get),
+        "the drawing lock is taken again on the thread that holds it"
+    );
     let guard = DRAWING
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -202,7 +207,13 @@ pub(crate) fn with_keys<T>(
 fn with_hidden_keys<T>(body: impl FnOnce(&mut Keys) -> Result<T, Failure>) -> Result<T, Failure> {
     let mut keys = Keys::open()?;
     let result = body(&mut keys);
-    let restored = keys.input.restore();
+    // Under the switch lock, as the switch was: an end of the tool waits until the terminal is
+    // back, and does not end it between secret-protection-core's release of the hidden input and
+    // its restore of the settings, which would leave the shell without echo (AUD-053-SEC004).
+    let restored = {
+        let _switching = switching();
+        keys.input.restore()
+    };
     let value = result?;
     restored.map_err(|error| terminal_error("restore", &error))?;
     Ok(value)
@@ -215,16 +226,41 @@ fn with_hidden_keys<T>(body: impl FnOnce(&mut Keys) -> Result<T, Failure>) -> Re
 pub(crate) fn restore_and_exit(exit: fn() -> !) -> ! {
     let _drawing = drawing_at_end();
     // Kept until the end: no prompt switches the terminal after this restore.
-    let _switching = (!HOLDS_SWITCHING.with(Cell::get)).then(lock_switching);
+    let _switching = switching_at_end();
     secret_protection_core::restore_terminal_on_signal();
     exit()
 }
 
-fn lock_switching() -> MutexGuard<'static, ()> {
+/// The lock of [`SWITCHING`], held until it is dropped. While it is, this thread is known to hold
+/// it, so that an end of the tool on this thread, as after a panic in the end's own messages, goes
+/// on under that hold instead of waiting for itself for ever (AUD-053-SEC002).
+struct Switching {
+    _guard: MutexGuard<'static, ()>,
+}
+
+impl Drop for Switching {
+    fn drop(&mut self) {
+        HOLDS_SWITCHING.with(|holds| holds.set(false));
+    }
+}
+
+/// The lock of [`SWITCHING`].
+fn switching() -> Switching {
     // Nothing is left half-done under it: a panic there leaves the terminal as spc left it.
-    SWITCHING
+    let guard = SWITCHING
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    HOLDS_SWITCHING.with(|holds| holds.set(true));
+    Switching { _guard: guard }
+}
+
+/// The lock of [`SWITCHING`] for an end of the tool: none where this thread holds it already.
+fn switching_at_end() -> Option<Switching> {
+    if HOLDS_SWITCHING.with(Cell::get) {
+        None
+    } else {
+        Some(switching())
+    }
 }
 
 fn terminal_error(action: &str, error: &io::Error) -> Failure {
@@ -350,10 +386,8 @@ struct Keys {
 impl Keys {
     /// Switches the terminal; Ctrl+C stays a signal, whose handler ends the tool (terminal.rs).
     fn open() -> Result<Self, Failure> {
-        let switching = lock_switching();
-        HOLDS_SWITCHING.with(|holds| holds.set(true));
+        let switching = switching();
         let opened = HiddenInput::open(CtrlC::Signal);
-        HOLDS_SWITCHING.with(|holds| holds.set(false));
         drop(switching);
         let input = opened.map_err(|error| not_hidden(&error))?;
         Ok(Self {
@@ -789,8 +823,8 @@ mod platform {
 
     /// Puts back `original` after a command of the start menu that ended without doing so, and
     /// discards what was typed and not read: the rest of a paste must not reach the next answer or,
-    /// once the tool ends, the shell. A key that arrives after the input is dropped goes to the next
-    /// reader (see [`restore_on`]).
+    /// once the tool ends, the shell. A key that arrives after the input is dropped goes to the
+    /// next reader (see [`restore_on`]).
     pub(crate) fn restore(original: &Settings) {
         restore_on(libc::STDIN_FILENO, original);
     }
@@ -1099,18 +1133,34 @@ mod tests {
         left[..usize::try_from(read).unwrap()].to_vec()
     }
 
-    /// The end of the tool after a panic in a drawing does not wait for the lock its own thread
-    /// holds; another thread waits for it as ever (AUD-052-SEC001).
-    #[test]
-    fn an_end_on_the_drawing_thread_does_not_wait_for_its_own_lock() {
-        let held = drawing();
-        assert!(drawing_at_end().is_none());
-        let other = std::thread::spawn(|| drawing_at_end().is_some());
+    /// An end of the tool on the thread that holds a lock, `lock`, gets none from `at_end` and goes
+    /// on; another thread waits for the lock as ever.
+    fn an_end_on_the_holding_thread_goes_on<T: 'static>(
+        lock: fn() -> T,
+        at_end: fn() -> Option<T>,
+    ) {
+        let held = lock();
+        assert!(at_end().is_none());
+        let other = std::thread::spawn(move || at_end().is_some());
         std::thread::sleep(Duration::from_millis(200));
         assert!(!other.is_finished(), "another thread did not wait");
         drop(held);
         assert!(other.join().unwrap());
-        assert!(drawing_at_end().is_some());
+        assert!(at_end().is_some());
+    }
+
+    /// The end of the tool after a panic in a drawing does not wait for the lock its own thread
+    /// holds (AUD-052-SEC001).
+    #[test]
+    fn an_end_on_the_drawing_thread_does_not_wait_for_its_own_lock() {
+        an_end_on_the_holding_thread_goes_on(drawing, drawing_at_end);
+    }
+
+    /// An end of the tool on the thread that holds the switch, as after a panic in the summary of a
+    /// cancel, does not wait for its own lock (AUD-053-SEC002).
+    #[test]
+    fn an_end_on_the_switching_thread_does_not_wait_for_its_own_lock() {
+        an_end_on_the_holding_thread_goes_on(switching, switching_at_end);
     }
 
     /// A prompt that switches the terminal waits while an end of the tool holds the switch, as it
@@ -1118,7 +1168,7 @@ mod tests {
     /// after a cancel has put it back.
     #[test]
     fn a_switch_waits_for_an_end_that_has_restored_the_terminal() {
-        let held = lock_switching();
+        let held = switching();
         let opening = std::thread::spawn(|| Keys::open().is_ok());
         std::thread::sleep(Duration::from_millis(200));
         assert!(

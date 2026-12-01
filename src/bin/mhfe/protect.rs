@@ -15,9 +15,9 @@
 
 #![allow(
     unsafe_code,
-    reason = "sigaction, raise, kill, waitid, pipe, read, write, fcntl and getrlimit are \
-              operating-system calls that Rust offers only through unsafe foreign functions, and \
-              secret-protection-core's close_inherited is unsafe"
+    reason = "sigaction, raise, kill, waitid, pipe, read, write, fcntl, fstat, getrlimit, getsid \
+              and getpid are operating-system calls that Rust offers only through unsafe foreign \
+              functions, and secret-protection-core's close_inherited is unsafe"
 )]
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,11 +33,14 @@ use crate::exit::Failure;
 static REPORT: OnceLock<Isolation> = OnceLock::new();
 /// Whether [`enter`] closed every descriptor that the program starting this one left open.
 static INHERITED_CLOSED: AtomicBool = AtomicBool::new(false);
+/// Whether [`enter`] opened the terminal of the private screen before the isolation, which refuses
+/// that open later (terminal.rs).
+static SCREEN_PREPARED: AtomicBool = AtomicBool::new(false);
 
 /// The protections a command adds to those every isolation applies, none of which it needs: on
-/// Linux no file locks, no `sendmsg` and signals only to itself; on Linux and Windows a limit on its
-/// memory; on Unix but Android and iOS no controlling terminal, so that no code in the process can
-/// type commands into it, while the terminal stays on the standard streams and its Ctrl+C still
+/// Linux no file locks, no `sendmsg` and signals only to itself; on Linux and Windows a limit on
+/// its memory; on Unix but Android and iOS no controlling terminal, so that no code in the process
+/// can type commands into it, while the terminal stays on the standard streams and its Ctrl+C still
 /// reaches the tool; on Windows no new executable code and only DLLs that Microsoft signed. Each
 /// system ignores the others' options.
 fn options() -> Options {
@@ -76,6 +79,7 @@ pub(crate) fn enter() {
         let screen = secret_protection_core::PrivateScreen::prepare()
             .ok()
             .flatten();
+        SCREEN_PREPARED.store(screen.is_some(), Ordering::Relaxed);
         let report = Isolation::enter_with(options());
         let expected: Vec<i32> = [0, 1, 2].into_iter().chain(kept).chain(screen).collect();
         INHERITED_CLOSED.store(only(&expected), Ordering::Relaxed);
@@ -93,13 +97,20 @@ fn only(expected: &[i32]) -> bool {
 /// Closes every descriptor above standard input, output and error through secret-protection-core:
 /// one the starting program left open, such as a socket, a pipe or a file open for writing, would
 /// stay a way out of isolation. None is kept: the tool needs none of them. Returns the descriptors
-/// that stayed, which [`only`] then expects; none on Windows, which hands a program only the handles
-/// its parent marked for it, and does not say which.
+/// that stayed, which [`only`] then expects; none on Windows, which hands a program only the
+/// handles its parent marked for it, and does not say which.
 fn close_inherited() -> Vec<i32> {
     // SAFETY: called first in a command's preparation (main.rs), while the process has one thread
     // and nothing in it owns a descriptor from 3 on: the tool opens its files later.
     unsafe { secret_protection_core::close_inherited(secret_protection_core::Keep::Nothing) }
         .unwrap_or_default()
+}
+
+/// Whether a private screen can be entered as far as the isolation goes: on Unix, after [`enter`],
+/// only on the terminal it prepared, which it could not where standard error is reached through a
+/// name such as `/dev/tty`, or by a user who may not open it, as after `su` (AUD-053-SEC003).
+pub(crate) fn private_screen_possible() -> bool {
+    !cfg!(unix) || REPORT.get().is_none() || SCREEN_PREPARED.load(Ordering::Relaxed)
 }
 
 /// What holds against a secret leaving the process, as [`enter`] read it back; before it, nothing.
@@ -124,6 +135,7 @@ pub(crate) fn inject_report() {
     report.dynamic_code_refused = true;
     report.microsoft_signed_only = true;
     INHERITED_CLOSED.store(true, Ordering::Relaxed);
+    SCREEN_PREPARED.store(true, Ordering::Relaxed);
     REPORT.get_or_init(|| report);
 }
 
@@ -733,13 +745,13 @@ mod tests {
         pub(super) const VARIABLE: &str = "MHFE_TEST_ISOLATED_CHILD";
     }
 
-    /// A command started directly enters its empty network before the checks at start, whose
-    /// Argon2 check runs four threads; a process with more than one thread could not enter it. The
-    /// order of main is followed for `mhfe encrypt` in a process of a single thread, as a command
-    /// has at that point: a new test process, in which [`isolated_command`] runs before the test
-    /// harness has started a thread, so that nothing of another thread is copied (AUD-051-ARC002).
-    /// A file the process holds open is closed before isolation. On a system that allows no user
-    /// namespace only the order and the checks are verified.
+    /// A command started directly enters its empty network before the checks at start, whose Argon2
+    /// check starts the engine's threads; a process with more than one thread could not enter it.
+    /// The order of main is followed for `mhfe encrypt` in a process of a single thread, as a
+    /// command has at that point: a new test process, in which [`isolated_command`] runs before the
+    /// test harness has started a thread, so that nothing of another thread is copied
+    /// (AUD-051-ARC002). A file the process holds open is closed before isolation. On a system that
+    /// allows no user namespace only the order and the checks are verified.
     #[cfg(target_os = "linux")]
     #[test]
     fn the_empty_network_is_entered_before_the_startup_checks_start_threads() {
@@ -799,10 +811,11 @@ mod tests {
     #[link_section = ".init_array"]
     static ISOLATED_COMMAND: extern "C" fn() = isolated_command;
 
-    /// Only in the test process that [`the_empty_network_is_entered_before_the_startup_checks_start_threads`]
-    /// starts: follows main for `mhfe encrypt` up to its first question, in a process of a single
-    /// thread, and ends the process with an exit code of [`isolated_child`]. Every other test
-    /// process goes on at once.
+    /// Only in the test process that
+    /// [`the_empty_network_is_entered_before_the_startup_checks_start_threads`] starts: follows
+    /// main for `mhfe encrypt` up to its first question, in a process of a single thread, and ends
+    /// the process with an exit code of [`isolated_child`]. Every other test process goes on at
+    /// once.
     #[cfg(target_os = "linux")]
     extern "C" fn isolated_command() {
         use clap::Parser;

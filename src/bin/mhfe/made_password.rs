@@ -202,6 +202,9 @@ pub(crate) fn read_made(
 
 /// Said where a password made is typed back.
 const TYPE_BACK_HINT: &str = "Type it from what you wrote down; Enter alone shows it once more.";
+/// Said when the private screen for a password made could not be entered after all.
+const NOT_PRIVATE: &str = "The private screen did not open: the password made was not shown.";
+
 /// Said when the copy is not the password made.
 const NOT_AS_SHOWN: &str = "That is not the password shown: correct your copy from the screen.";
 
@@ -214,6 +217,10 @@ fn show(
     check_word: bool,
 ) -> Result<(), Failure> {
     let screen = PrivateScreen::enter(input, operation.title());
+    // Checked at the start (refuse_kind); a screen that still could not be entered shows nothing.
+    if !screen.shows_privately() {
+        return Err(Failure::internal(NOT_PRIVATE));
+    }
     {
         let _drawing = hidden_input::drawing();
         eprintln!();
@@ -245,8 +252,16 @@ mod tests {
 
     #[test]
     fn the_lines_fit_the_screen() {
-        for line in [TYPE_BACK_HINT, NOT_AS_SHOWN] {
+        for line in [TYPE_BACK_HINT, NOT_AS_SHOWN, NOT_PRIVATE] {
             assert!(line.len() <= style::TEXT_WIDTH, "{line}");
         }
+    }
+
+    /// A password made is never shown on the main screen, even where a private screen was expected
+    /// and could not be entered after all (AUD-053-SEC003).
+    #[test]
+    fn a_password_made_is_not_shown_without_a_private_screen() {
+        let refused = show(&Input::Script, Operation::Encrypt, "made", "Strong.", false);
+        assert_eq!(refused.unwrap_err().message, NOT_PRIVATE);
     }
 }

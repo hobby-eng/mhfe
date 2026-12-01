@@ -501,8 +501,10 @@ Every buffer and binding this crate owns that holds a password, phrase, passphra
 block, key, private scalar or mask is wiped when dropped. Short-lived working buffers inside
 dependencies, such as those of BIP39 word parsing and elliptic-curve arithmetic, copies that the
 compiler makes in registers or on the stack, and immutable JavaScript strings in the browser are
-outside its control; in a native build `mhfe_core` overwrites the stack after each of its calls
-that computes with a secret, as best effort, and in WebAssembly nothing does.
+outside its control. `mhfe_core` overwrites 128 KiB of the stack after each of its calls that
+computes with a secret, as best effort, natively and on WebAssembly's main stack. The `mhfe`
+program and the browser package use secret-protection-core's `ZeroingAllocator`, which wipes every
+heap block, dependencies' copies included, when it is freed.
 
 ### Self-checks
 
@@ -658,12 +660,12 @@ and give only an outcome, so they cannot encrypt anything. The core's `Argon2Eng
 with every call, and every operation asks for the cost of its work factor; no release build holds
 the test-only engine that runs below the cost it is asked for (`scripts/check-release-artifacts.sh`
 looks for its marker). `engine::NativeArgon2Check::default()` starts the engine's threads per call,
-eight on Unix, which end soon after it returns. A process can enter its own network namespace only while it has a single
-thread, so a command runs its checks at start after it has entered its own namespace, where the
-system allows one. The start menu runs them before it opens, with no network namespace: it handles
-no secret, and each of its commands is a process of its own that runs them again.
-`engine::NativeArgon2SizesCheck::default()` takes about a quarter of a second and 256 MiB. In a
-browser, `engine::BrowserArgon2Check::new(&argon2)` also offers `verify()`, which gives
+eight on Unix, which end soon after it returns. A process can enter its own network namespace only
+while it has a single thread, so a command runs its checks at start after it has entered its own
+namespace, where the system allows one. The start menu runs them before it opens, with no network
+namespace: it handles no secret, and each of its commands is a process of its own that runs them
+again. `engine::NativeArgon2SizesCheck::default()` takes about a quarter of a second and 256 MiB. In
+a browser, `engine::BrowserArgon2Check::new(&argon2)` also offers `verify()`, which gives
 `SelfCheckFailed`, and `engine::BrowserArgon2SizesCheck::new(&argon2)` checks one build at a time.
 `engine::browser::BrowserEngine::verify_known_answer()` is the check the bindings run before every
 operation's first round and after its last.
@@ -1024,8 +1026,9 @@ for every other kind (`INVALID_REQUEST` otherwise), with the answer about the pa
 `recover`; any other failure ends the rekey and wipes that data. Secrets are UTF-8 bytes, which the
 bindings wipe: passwords, BIP39 passphrases, dice rolls, the phrase of `describePhrase`, `encrypt`,
 `walletCheck` and `walletFingerprint`, whose bytes are `INVALID_PHRASE` when they are not UTF-8, and
-the line of `wordHints`, which may be part of a password or a seed phrase. wasm-bindgen would copy a
-text argument into the WebAssembly's memory and free it without overwriting it. A container, a
+the line of `wordHints`, which may be part of a password or a seed phrase. wasm-bindgen copies a
+text argument into the WebAssembly's memory, which the wiping allocator clears when it is freed;
+the JavaScript string it came from cannot be wiped, so a secret comes as bytes. A container, a
 container phrase and repair words arrive as text, as the library keeps them: without the password
 they reveal nothing of the phrase. A result that holds a secret is written into a buffer of its
 final size, wiped once it has become a JavaScript string. Numbers are taken as JavaScript numbers
