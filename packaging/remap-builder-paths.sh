@@ -14,11 +14,13 @@
 #   the repository  ->  mhfe     (the crate's own files are relative already)
 #   CARGO_HOME      ->  cargo    (the sources of every dependency: cargo/registry/src/...)
 #   RUSTUP_HOME     ->  rustup   (the toolchain, should a path of it appear)
+#   rust-src        ->  /rustc/<commit>   (the standard library, as rustc names it without them)
 #
 # The names are relative, so that no remapped path looks like a directory of some builder;
 # `cargo xtask wasm verify` refuses a WebAssembly with any absolute source path other than rustc's
-# own. rustc names its standard library /rustc/<commit>/ itself. Cargo's trim-paths would
-# make such paths relative on its own, but Cargo 1.99.1 still refuses it as unstable.
+# own. rustc names its standard library /rustc/<commit>/ itself unless rust-src is installed.
+# Cargo's trim-paths would make such paths relative on its own, but Cargo 1.99.1 still refuses it
+# as unstable.
 
 # The directories of this builder that no release file may name, one per line and without a
 # trailing slash: the repository given as $1, CARGO_HOME, RUSTUP_HOME and the home directory.
@@ -47,10 +49,19 @@ remap_builder_paths() {
   fi
   local cargo_home="${CARGO_HOME:-${HOME%/}/.cargo}"
   local rustup_home="${RUSTUP_HOME:-${HOME%/}/.rustup}"
-  local flags="" remapping triple variable current
+  local flags="" remapping triple variable current sysroot commit
+  # With the rust-src component installed, rustc names its standard library by the installed
+  # sources instead of /rustc/<commit>/; they are put back under that name.
+  sysroot="$(rustc --print sysroot)" || return 1
+  commit="$(rustc -vV | sed -n 's/^commit-hash: //p')"
+  if [ -z "$commit" ]; then
+    echo "rustc -vV names no commit-hash for its standard library." >&2
+    return 1
+  fi
   # rustc applies the last prefix that matches, so the repository comes first: a CARGO_HOME inside
-  # it is still remapped as CARGO_HOME.
-  for remapping in "${1%/}=mhfe" "${cargo_home%/}=cargo" "${rustup_home%/}=rustup"; do
+  # it is still remapped as CARGO_HOME, and the toolchain's sources inside RUSTUP_HOME as rustc's.
+  for remapping in "${1%/}=mhfe" "${cargo_home%/}=cargo" "${rustup_home%/}=rustup" \
+    "${sysroot%/}/lib/rustlib/src/rust=/rustc/$commit"; do
     # Cargo splits per-target rustflags at whitespace.
     case "$remapping" in
       *" "* | *"	"*)

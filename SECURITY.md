@@ -151,10 +151,11 @@ The [README](README.md#menu) describes the commands. Their shared security rules
   never confirms it.
 - Multi-password decryption keeps extra passwords, settings, progress and results on one private
   screen and out of the summary, including on handled cancellation. Scrollable lines are held in
-  buffers that MHFE attempts to lock and wipes when the screen closes. The largest requested
-  Argon2 allocation is attempted before results appear; on failure it may use the first password's
-  level and privately skip recoveries needing more memory. No option records the extra-password
-  count. The process keeps temporary session material, but writes no record of it.
+  buffers that MHFE attempts to lock, which Linux and macOS close to every access between redraws,
+  and wipes when the screen closes. The largest requested Argon2 allocation is attempted before
+  results appear; on failure it may use the first password's level and privately skip recoveries
+  needing more memory. No option records the extra-password count. The process keeps temporary
+  session material, but writes no record of it.
 - Password check-word repairs show password words only on a private terminal screen and require
   a person's choice. A fitting check word neither identifies the container's password nor adds
   password strength. Its word indexes are wiped.

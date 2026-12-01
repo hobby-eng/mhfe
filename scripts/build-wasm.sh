@@ -59,13 +59,15 @@ target_dir="$(cargo xtask target-dir)"
 remap_builder_paths "$repo_root"
 
 # "no-modules" makes the glue a classic script that defines the global `mhfe`, to be joined into
-# the worker.
+# the worker. The producers section goes: wasm-bindgen writes into it the commit of whatever git
+# work tree it was built in, so the same version would give other bytes on another computer.
 cargo rustc --locked --release --lib --target wasm32-unknown-unknown --no-default-features \
   --features wasm --crate-type cdylib
 wasm-bindgen "$target_dir/wasm32-unknown-unknown/release/mhfe.wasm" \
   --target no-modules \
   --no-modules-global mhfe \
   --no-typescript \
+  --remove-producers-section \
   --out-dir "$bindgen_dir" \
   --out-name mhfe
 # The glue's asynchronous loader fetches the WebAssembly by URL; the worker uses initSync instead.

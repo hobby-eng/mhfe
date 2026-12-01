@@ -39,6 +39,11 @@ unsafe extern "C" {
         task: libc::mach_port_t,
         name: libc::mach_port_t,
     ) -> libc::kern_return_t;
+
+    /// The kernel's page size, from <mach/vm_page_size.h>, in which the Mach statistics count.
+    /// An Intel program under Rosetta 2 has pages of 4 KiB, a quarter of the kernel's on Apple
+    /// silicon, so `sysconf` would understate the memory four times.
+    static vm_kernel_page_size: libc::vm_size_t;
 }
 
 /// Free and inactive pages of the Mach virtual-memory statistics: the pages the kernel can hand
@@ -79,8 +84,8 @@ pub(super) fn available_memory_bytes() -> Option<u64> {
     if result != libc::KERN_SUCCESS {
         return None;
     }
-    // SAFETY: sysconf only reads a system constant.
-    let page_size = u64::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
+    // SAFETY: the system library sets this constant before any code of the program runs.
+    let page_size = u64::try_from(unsafe { vm_kernel_page_size }).ok()?;
     mach_available_bytes(statistics.free_count, statistics.inactive_count, page_size)
 }
 
