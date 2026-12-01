@@ -24,7 +24,7 @@ reproducible Dockerfile) remap the builder's paths in native and WebAssembly out
 `packaging/remap-builder-paths.sh`. They refuse `RUSTFLAGS` and `CARGO_ENCODED_RUSTFLAGS`; use
 target-specific flags instead, such as `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS`.
 
-The browser build uses Emscripten 6.0.12 and wasm-bindgen 0.2.129. See `scripts/build-wasm.sh` and
+The browser build uses Emscripten 6.0.12 and wasm-bindgen 0.2.130. See `scripts/build-wasm.sh` and
 the [browser package layout](BROWSER-PACKAGE.md#modules).
 
 ## Checks

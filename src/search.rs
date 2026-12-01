@@ -18,10 +18,11 @@
 use std::ops::ControlFlow;
 
 use mhfe_core::{Argon2Engine, Mhfe, Password, Suite};
+use secret_protection_core::SecretVec;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::packing;
+use crate::packing::{self, STATE_WORDS};
 use crate::phrase::{self, LIST_SIZE, WORD_BITS, WORD_COUNTS};
 use crate::rehearsal::{self, CheckOutcome, Reference};
 use crate::repair::ContainerReading;
@@ -56,13 +57,17 @@ pub const MAX_MISSING_FOR_WALLET: usize = 1;
 
 /// A container phrase with missing words and every candidate container the BIP39 checksum allows.
 pub struct ContainerSearch {
-    /// The numbers of the words typed; a missing word holds 0 until a candidate fills it. Wiped,
-    /// as every copy of them and of the candidates (AUD-051-SEC004).
-    words: Zeroizing<Vec<u16>>,
+    /// The numbers of the words typed; a missing word holds 0 until a candidate fills it. In pages
+    /// of their own, as are the candidates (secret-protection-core), and wiped, as every copy of
+    /// them (AUD-051-SEC004).
+    words: SecretVec<u16>,
     /// The positions of the missing words, from 0.
     missing: Vec<usize>,
-    /// The numbers of the missing words of every candidate, in the order of `missing`.
-    candidates: Zeroizing<Vec<Vec<u16>>>,
+    /// The numbers of the missing words of every candidate, in the order of `missing`, one
+    /// candidate after another.
+    candidates: SecretVec<u16>,
+    /// How many candidates there are.
+    count: usize,
 }
 
 /// A candidate that matched the reference.
@@ -105,11 +110,12 @@ impl ContainerSearch {
         let (words, missing) = phrase::word_numbers(written);
         debug_assert!(missing.iter().map(|position| position + 1).eq(unreadable));
         debug_assert!(WORD_COUNTS.contains(&words.len()));
-        let candidates = candidates(&words, &missing);
+        let (candidates, count) = candidates(&words, &missing);
         Ok(Self {
             words,
             missing,
             candidates,
+            count,
         })
     }
 
@@ -120,7 +126,13 @@ impl ContainerSearch {
 
     /// How many candidate containers pass the BIP39 checksum.
     pub fn count(&self) -> usize {
-        self.candidates.len()
+        self.count
+    }
+
+    /// The numbers of the missing words of candidate `index`, in the order of `missing`.
+    fn candidate(&self, index: usize) -> &[u16] {
+        let each = self.missing.len();
+        &self.candidates[index * each..(index + 1) * each]
     }
 
     /// Where [`ContainerSearch::search_decoy`] looks for an address without a path. The usual
@@ -154,11 +166,11 @@ impl ContainerSearch {
         let limits = self.decoy_address_limits(scan_gap)?;
         let compared = decoy_reference(reference, limits);
         let compare = |index: usize, stopped: &dyn Fn() -> bool| {
-            rehearsal::compare_until(&self.container(&self.candidates[index]), &compared, stopped)
+            rehearsal::compare_until(&self.container(self.candidate(index)), &compared, stopped)
         };
         let matched = proceed!(compare_candidates(self.count(), &compare, on_progress));
         Ok(ControlFlow::Continue(matched.map(|(index, outcome)| {
-            let missing = &self.candidates[index];
+            let missing = self.candidate(index);
             self.found(self.container(missing), missing, outcome)
         })))
     }
@@ -186,7 +198,8 @@ impl ContainerSearch {
             _ => require_wallet_reference(reference)?,
         }
         let count = self.count();
-        for (index, missing) in self.candidates.iter().enumerate() {
+        for index in 0..count {
+            let missing = self.candidate(index);
             let container = self.container(missing);
             let recovered = proceed!(rehearsal::recover_for_check(
                 mhfe,
@@ -264,11 +277,15 @@ impl ContainerSearch {
 
     /// The candidate container with `missing` in the places of the missing words.
     fn container(&self, missing: &[u16]) -> Zeroizing<String> {
-        let mut numbers = self.words.clone();
+        // A copy for one candidate, wiped when it goes: pages of their own for each of thousands
+        // of candidates would map and unmap them as often.
+        let mut all = Zeroizing::new([0_u16; STATE_WORDS]);
+        let numbers = &mut all[..self.words.len()];
+        numbers.copy_from_slice(&self.words);
         for (&position, &number) in self.missing.iter().zip(missing) {
             numbers[position] = number;
         }
-        Zeroizing::new(phrase::words_of(&numbers))
+        Zeroizing::new(phrase::words_of(numbers))
     }
 
     fn found(&self, container: Zeroizing<String>, missing: &[u16], outcome: CheckOutcome) -> Found {
@@ -443,30 +460,49 @@ fn require_wallet_reference(reference: &Reference<'_>) -> Result<(), MhfeError> 
 }
 
 /// The numbers of the missing words of every candidate that passes the BIP39 checksum, in the
-/// order of the list, the first missing word slowest.
-fn candidates(words: &[u16], missing: &[usize]) -> Zeroizing<Vec<Vec<u16>>> {
+/// order of the list, the first missing word slowest, one candidate after another in pages of
+/// their own, and how many candidates there are. They are counted first, as the pages take a fixed
+/// size.
+fn candidates(words: &[u16], missing: &[usize]) -> (SecretVec<u16>, usize) {
+    let mut count = 0;
+    each_candidate(words, missing, |_| count += 1);
+    let mut list = SecretVec::with_capacity(count * missing.len());
+    each_candidate(words, missing, |values| {
+        for &value in values {
+            // Room for every value was made above.
+            let _ = list.push(value);
+        }
+    });
+    (list, count)
+}
+
+/// Runs `found` with the numbers of the missing words of every candidate that passes the BIP39
+/// checksum, in the order of the list, the first missing word slowest.
+fn each_candidate(words: &[u16], missing: &[usize], mut found: impl FnMut(&[u16])) {
     // The bits of the words typed are packed once; each candidate adds only its missing words'.
     // The packed bits and the numbers of the words are wiped when they go.
-    let mut known = Zeroizing::new(words.to_vec());
+    let mut all = Zeroizing::new([0_u16; STATE_WORDS]);
+    let known = &mut all[..words.len()];
+    known.copy_from_slice(words);
     for &position in missing {
         known[position] = 0;
     }
-    let base = Zeroizing::new(pack(&known));
-    let mut found = Zeroizing::new(Vec::new());
-    let mut values = Zeroizing::new(vec![0_u16; missing.len()]);
+    let base = Zeroizing::new(pack(known));
+    let mut every = Zeroizing::new([0_u16; MAX_MISSING_FOR_DECOY]);
+    let values = &mut every[..missing.len()];
     loop {
         let mut bits = Zeroizing::new(*base);
         for (&position, &value) in missing.iter().zip(values.iter()) {
             set_word(&mut bits, position, value);
         }
         if passes_checksum(&bits, words.len()) {
-            found.push(values.to_vec());
+            found(values);
         }
         // The next combination, the last missing word fastest.
         let mut place = values.len();
         loop {
             if place == 0 {
-                return found;
+                return;
             }
             place -= 1;
             values[place] += 1;
@@ -551,10 +587,8 @@ mod tests {
         assert_eq!(last.count(), 8, "2048 words, 8 checksum bits");
         let early = ContainerSearch::new(&with(&container, &[(3, "?")])).unwrap();
         for search in [&last, &early] {
-            let listed: Vec<Zeroizing<String>> = search
-                .candidates
-                .iter()
-                .map(|missing| search.container(missing))
+            let listed: Vec<Zeroizing<String>> = (0..search.count())
+                .map(|index| search.container(search.candidate(index)))
                 .collect();
             assert!(listed.iter().any(|candidate| **candidate == container));
             assert!(listed

@@ -155,12 +155,12 @@ pub(crate) fn ask_about_swap(areas: &[SwapArea]) -> Result<(), Failure> {
         .collect();
     let headline = if areas.iter().all(|area| area.unknown) {
         format!(
-            "MHFE cannot tell whether swap is encrypted: {}.",
+            "MHFE cannot tell whether swap is encrypted: {} could not be read.",
             names.join(", ")
         )
     } else {
         format!(
-            "Swap on this computer is not encrypted: {}.",
+            "Swap on this computer may write memory to a disk unencrypted: {}.",
             names.join(", ")
         )
     };
@@ -453,12 +453,15 @@ pub(crate) fn reserve_memory(work: WorkFactor) -> Result<Mhfe<NativeArgon2>, Fai
 /// settings up to that memory.
 pub(crate) fn reserve_engine(work: WorkFactor) -> Result<NativeArgon2, Failure> {
     let engine = reserve(work).map_err(with_level_hint)?;
-    // Windows has no way to forbid a program its page file: a locked work area stays out of it.
-    if cfg!(windows) && !engine.is_locked() {
-        ask_to_go_on(
-            "Windows did not lock Argon2's memory, so it could reach the page file.",
-            "Use BitLocker or no page file.",
-        )?;
+    // Windows has no way to forbid a program its page file, and the stacks of Argon2's threads are
+    // ordinary memory there, never locked or kept out of an error report: mhfe-core reports the
+    // engine unlocked whatever its work area does, so this is said every time and asks nothing,
+    // which would stop every script.
+    if cfg!(windows) && !(engine.is_locked() && engine.is_out_of_dumps()) {
+        style::warn(
+            "Windows can write Argon2's memory to the page file or an error report.",
+            "Use BitLocker, or no page file and no Windows Error Reporting.",
+        );
     }
     Ok(engine)
 }

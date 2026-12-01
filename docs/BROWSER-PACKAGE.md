@@ -996,7 +996,9 @@ array of its own, never transferred or emptied, whatever its kind. Text with an 
 a phrase included, is refused with `INVALID_PASSWORD_TEXT` rather than changed by the browser, and a
 secret of more than 8192 bytes with `SECRET_TOO_LONG`, any copy made of it wiped. The Rust code and
 the Argon2 bridge overwrite the copies they hold of these bytes, the keys and the encryption blocks,
-as far as WebAssembly allows, and every worker is terminated when its operation or session ends. A
+as far as WebAssembly allows. The module's allocator wipes every block of its memory before it frees
+it (secret-protection-core's `ZeroingAllocator`), so copies its libraries make are wiped once freed.
+Every worker is terminated when its operation or session ends. A
 cancelled operation, a session of hidden wallets closed while it opens a wallet, a page callback
 that fails (`CALLBACK_FAILED`), `PACKAGE_MISMATCH` and a message that could not be sent to the
 worker terminate the worker instead, as soon as it has loaded the WebAssembly if it is still loading

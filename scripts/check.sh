@@ -2,7 +2,7 @@
 # The full check of the repository, for release-level verification on request. It runs neither the
 # full-size tests nor the browser checks, which need the pinned browsers (AGENTS.md).
 #
-# Needs the pinned Rust toolchain, wasm-bindgen 0.2.129, Emscripten 6.0.12 and Python 3.
+# Needs the pinned Rust toolchain, wasm-bindgen 0.2.130, Emscripten 6.0.12 and Python 3.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

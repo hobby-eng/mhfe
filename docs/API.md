@@ -64,7 +64,8 @@ let outcome = check(&mut mhfe, container.as_str(), &password, &reference, &mut |
 - `mhfe_core::Mhfe` is the cipher, which this crate's functions take. `engine::reserve`, in native
   builds only, gives its engine: it refuses a memory level the computer cannot provide
   (`MhfeError::NotEnoughMemory`), reserves the work area once (`MEMORY_ALLOCATION_FAILED` when the
-  system refuses it) and starts the engine's four threads (`ARGON2_FAILED` when it refuses one);
+  system refuses it) and starts the engine's four threads (`ARGON2_FAILED` when it refuses one),
+  on Unix each on a protected stack, started and waited for by a thread of its own, eight in all;
   every round of every operation reuses them. A program calls
   `mhfe_core::protect::Isolation::enter` before it, since the threads inherit that isolation from
   the thread that makes the engine. A native build is always 64-bit
@@ -656,8 +657,8 @@ The Argon2 checks are closed: their inputs are private constants, they take no c
 and give only an outcome, so they cannot encrypt anything. The core's `Argon2Engine` takes its cost
 with every call, and every operation asks for the cost of its work factor; no release build holds
 the test-only engine that runs below the cost it is asked for (`scripts/check-release-artifacts.sh`
-looks for its marker). `engine::NativeArgon2Check::default()` starts four threads per call, which
-end soon after it returns. A process can enter its own network namespace only while it has a single
+looks for its marker). `engine::NativeArgon2Check::default()` starts the engine's threads per call,
+eight on Unix, which end soon after it returns. A process can enter its own network namespace only while it has a single
 thread, so a command runs its checks at start after it has entered its own namespace, where the
 system allows one. The start menu runs them before it opens, with no network namespace: it handles
 no secret, and each of its commands is a process of its own that runs them again.

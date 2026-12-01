@@ -41,8 +41,16 @@ mod test_tools;
 mod typed_line;
 
 use clap::{Parser, Subcommand};
+use secret_protection_core::ZeroingAllocator;
 
 use crate::exit::Failure;
+
+/// Every block the tool and its libraries free is wiped first (secret-protection-core), so that the
+/// copies of a secret that a library makes in ordinary memory, such as a formatted line, do not
+/// stay behind once freed. What is still held at the end of the process, and copies in registers or
+/// on stacks, are not its to wipe.
+#[global_allocator]
+static ALLOCATOR: ZeroingAllocator = ZeroingAllocator;
 
 #[derive(Parser)]
 #[command(

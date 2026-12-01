@@ -20,18 +20,21 @@
 //! them. Below a shown line of words or a password, a hint lists the words of its list that begin
 //! with the word being typed (typed_line.rs).
 //!
-//! On Unix and on Windows the terminal's own line editing is switched off and this module edits
-//! the line itself, so both behave the same. A terminal's line mode would otherwise act on further
-//! keys (Ctrl+S, Ctrl+Q, Ctrl+V, Ctrl+W, Ctrl+R, Ctrl+O, Ctrl+\, Ctrl+Z) and, on Linux, cut a line
-//! after 4095 bytes, although a valid password can take 4096 bytes before normalization (1024
-//! characters that NFKD turns into one byte each). `cargo xtask terminal` checks this in a Unix
-//! pseudo-terminal and in a Windows pseudo-console.
+//!
+//! secret-protection-core switches the terminal ([`HiddenInput`]): on Unix and on Windows its echo
+//! and its own line editing go off, as its read-back confirms before anything is read, and this
+//! module edits the line itself, so both behave the same. A terminal's line mode would otherwise act
+//! on further keys (Ctrl+S, Ctrl+Q, Ctrl+V, Ctrl+W, Ctrl+R, Ctrl+O, Ctrl+\\, Ctrl+Z) and, on Linux,
+//! cut a line after 4095 bytes, although a valid password can take 4096 bytes before normalization
+//! (1024 characters that NFKD turns into one byte each). Ctrl+C stays a signal, whose handler puts
+//! the terminal back (terminal.rs). `cargo xtask terminal` checks this in a Unix pseudo-terminal and
+//! in a Windows pseudo-console.
 //!
 //! The menu that `mhfe` shows when it starts without arguments reads single keys in the same
 //! terminal mode: [`with_keys`].
 
 use std::cell::Cell;
-use std::io::{self, Read};
+use std::io;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -39,6 +42,7 @@ use mhfe::memory::LockedText;
 use mhfe::self_check::{ComponentCheck, ComponentOutcome, Tier};
 use mhfe::word_hints::WordList;
 use mhfe_core::protect::Secret;
+use secret_protection_core::{CtrlC, HiddenInput};
 use zeroize::Zeroizing;
 
 use crate::exit::Failure;
@@ -48,19 +52,22 @@ use crate::typed_line::{self, Hints, LineScreen};
 // For the start menu, around a command that may die with the terminal switched (menu.rs).
 pub(crate) use platform::{current as terminal_settings, restore as restore_terminal};
 
-/// The terminal settings to restore while a hidden prompt has changed them. Whoever changes or
-/// restores the terminal holds this lock, so the Ctrl+C handler and a prompt never interleave.
-static SAVED: Mutex<Option<platform::Settings>> = Mutex::new(None);
-
 /// Held while a typed line or a secret is drawn, and by the Ctrl+C handler until the tool has
 /// ended: nothing of either is drawn after the private screen is left.
 static DRAWING: Mutex<()> = Mutex::new(());
+
+/// Held while the terminal is switched for a prompt or list, and by every end of the tool from its
+/// restore until the tool has ended: a switch either comes before that restore, which then puts it
+/// back, or not at all, so that no prompt hides the terminal again after a cancel has restored it.
+static SWITCHING: Mutex<()> = Mutex::new(());
 
 thread_local! {
     /// Whether this thread holds [`DRAWING`]: the end of the tool after a panic in a drawing, such
     /// as a write to a terminal that has gone, goes on under that hold instead of waiting for
     /// itself for ever (AUD-052-SEC001).
     static HOLDS_DRAWING: Cell<bool> = const { Cell::new(false) };
+    /// Whether this thread holds [`SWITCHING`], as in a panic while it switches the terminal.
+    static HOLDS_SWITCHING: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The lock of [`DRAWING`], held until it is dropped.
@@ -98,6 +105,9 @@ pub(crate) fn drawing_at_end() -> Option<Drawing> {
 pub(crate) enum Content {
     /// Free text, such as a BIP39 passphrase: no hints, and every other key is data.
     Text,
+    /// A public answer, such as an address, shown as typed: no hints, and Ctrl+\ and Ctrl+Z end
+    /// the tool as Ctrl+C does, as at the terminal's own line.
+    Answer,
     /// A password: every other key is data, and where it is shown the words of the EFF list are
     /// hinted, but not a word the list lacks, as a password may hold any text.
     Password,
@@ -109,7 +119,7 @@ pub(crate) enum Content {
 impl Content {
     fn hints(self) -> Option<Hints> {
         match self {
-            Self::Text => None,
+            Self::Text | Self::Answer => None,
             Self::Password => Some(Hints {
                 list: WordList::Eff,
                 says_no_word: false,
@@ -125,34 +135,34 @@ impl Content {
     fn completes_from(self) -> Option<WordList> {
         match self {
             Self::Words(list) => Some(list),
-            Self::Text | Self::Password => None,
+            Self::Text | Self::Answer | Self::Password => None,
         }
     }
 }
 
-/// Switches the terminal to reading single bytes without its own echo, writes `prompt`, reads one
+/// Switches the terminal to reading single keys without its own echo, writes `prompt`, reads one
 /// line of `content` as described above, shown as it is typed when `shown` is true, and restores
 /// the terminal, also when reading fails. `None` means that the input was closed. The terminal is
 /// switched before the prompt appears, so that a key typed or text pasted as soon as the prompt
-/// shows is already read as data. The bytes come straight from standard input into the locked line
-/// (raw_io.rs); on Windows the console's UTF-16 characters are turned into UTF-8 bytes there.
+/// shows is already read as data. Each character comes from secret-protection-core's hidden input
+/// into the locked line, one UTF-8 byte at a time, through a buffer that is wiped.
 pub(crate) fn read_line(
     prompt: &str,
     shown: bool,
     content: Content,
 ) -> Result<Option<LockedText>, Failure> {
-    let result = with_terminal_switched(platform::hide, || {
+    let result = with_hidden_keys(|keys| {
         crate::style::prompt(prompt);
         io::Write::flush(&mut io::stderr())?;
         if !shown {
-            return edit_line(&mut raw_io::Stdin::default(), None, content);
+            return edit_line(keys, None, content);
         }
         let (mut controls, mut text) = (io::stderr(), anstream::stderr());
         // The prompt's cells by the same rule as the characters typed after it.
         let width = typed_line::text_cells(prompt);
         let columns = columns_or_usual();
         let mut screen = LineScreen::new(&mut controls, &mut text, width, columns, content.hints());
-        edit_line(&mut raw_io::Stdin::default(), Some(&mut screen), content)
+        edit_line(keys, Some(&mut screen), content)
     });
     // The terminal did not show the Enter key either.
     anstream::eprintln!();
@@ -184,66 +194,52 @@ pub(crate) enum Key {
 pub(crate) fn with_keys<T>(
     choose: impl FnOnce(&mut dyn FnMut() -> Result<Key, Failure>) -> Result<T, Failure>,
 ) -> Result<T, Failure> {
-    with_terminal_switched(platform::single_keys, || {
-        let mut keys = raw_io::Stdin::default();
-        choose(&mut || read_key(&mut keys))
-    })
+    with_hidden_keys(|keys| choose(&mut || read_key(keys)))
 }
 
-/// Switches the terminal with `switch`, runs `body` and restores the terminal, also when `body`
-/// fails. The original settings are saved before the switch, so that Ctrl+C can restore them.
-fn with_terminal_switched<T>(
-    switch: fn(&platform::Settings) -> Result<(), Failure>,
-    body: impl FnOnce() -> Result<T, Failure>,
-) -> Result<T, Failure> {
-    let original = platform::current()?;
-    {
-        let mut saved = lock_saved();
-        *saved = Some(original);
-        if let Err(error) = switch(&original) {
-            saved.take();
-            platform::restore(&original);
-            return Err(error);
-        }
-    }
-    let result = body();
-    if let Some(original) = lock_saved().take() {
-        platform::restore(&original);
-    }
-    result
+/// Opens secret-protection-core's hidden input, runs `body` on its keys and puts the terminal back,
+/// also when `body` fails; a terminal that cannot be put back is an error even after a good answer.
+fn with_hidden_keys<T>(body: impl FnOnce(&mut Keys) -> Result<T, Failure>) -> Result<T, Failure> {
+    let mut keys = Keys::open()?;
+    let result = body(&mut keys);
+    let restored = keys.input.restore();
+    let value = result?;
+    restored.map_err(|error| terminal_error("restore", &error))?;
+    Ok(value)
 }
 
-/// For every end after a cancel or a panic: restores the terminal if a hidden prompt changed it,
-/// and keeps the locks until `exit` has ended the tool, so that no prompt can change the terminal
-/// and no secret or private screen can be drawn or left in between.
+/// For every end after a cancel or a panic: puts back a terminal that a hidden prompt switched, and
+/// keeps the drawing lock until `exit` has ended the tool, so that no secret or private screen can
+/// be drawn or left in between. secret-protection-core's restore takes no lock and may come from
+/// any thread; the reading it cuts short ends here too (Keys).
 pub(crate) fn restore_and_exit(exit: fn() -> !) -> ! {
     let _drawing = drawing_at_end();
-    let mut saved = lock_saved();
-    if let Some(original) = saved.take() {
-        platform::restore(&original);
-    }
+    // Kept until the end: no prompt switches the terminal after this restore.
+    let _switching = (!HOLDS_SWITCHING.with(Cell::get)).then(lock_switching);
+    secret_protection_core::restore_terminal_on_signal();
     exit()
 }
 
-fn lock_saved() -> std::sync::MutexGuard<'static, Option<platform::Settings>> {
-    // A panic while the lock was held cannot leave the saved settings half-written.
-    SAVED
+fn lock_switching() -> MutexGuard<'static, ()> {
+    // Nothing is left half-done under it: a panic there leaves the terminal as spc left it.
+    SWITCHING
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn terminal_error(action: &str) -> Failure {
-    let error = io::Error::last_os_error();
+fn terminal_error(action: &str, error: &io::Error) -> Failure {
     Failure::from(io::Error::new(
         error.kind(),
         format!("could not {action} the terminal: {error}"),
     ))
 }
 
-/// The refusal when the terminal, asked to stop echoing, reads back with its echo or its own line
-/// editing still on: a secret typed then would be shown, so none is read.
-fn echo_stays_on() -> Failure {
-    Failure::internal("The terminal did not turn its echo off; no secret was read.")
+/// The refusal when the terminal cannot be switched to hidden input, as when it reads back with its
+/// echo or its own line editing still on: a secret typed then would be shown, so none is read.
+fn not_hidden(error: &io::Error) -> Failure {
+    Failure::internal(format!(
+        "The terminal could not hide what is typed ({error}); no secret was read."
+    ))
 }
 
 /// The identifier of [`HiddenInputCheck`] in a self-check report.
@@ -273,7 +269,7 @@ impl ComponentCheck for HiddenInputCheck {
         if !raw_io::input_is_terminal() {
             return ComponentOutcome::NotAvailable("no terminal".to_owned());
         }
-        match with_terminal_switched(platform::hide, || Ok(())) {
+        match with_hidden_keys(|_| Ok(())) {
             Ok(()) => ComponentOutcome::Passed,
             Err(_) => ComponentOutcome::Failed("the terminal did not turn its echo off".to_owned()),
         }
@@ -292,6 +288,9 @@ mod keys {
     pub(super) const CTRL_D: u8 = 0x04;
     /// Normally the terminal turns Ctrl+C into a signal; should the byte arrive, it quits too.
     pub(super) const CTRL_C: u8 = 0x03;
+    /// Ctrl+\ and Ctrl+Z, data in a secret and the end of the tool in a public answer.
+    pub(super) const CTRL_BACKSLASH: u8 = 0x1c;
+    pub(super) const CTRL_Z: u8 = 0x1a;
     pub(super) const ESCAPE: u8 = 0x1b;
 }
 
@@ -321,13 +320,6 @@ pub(crate) fn control_sequences() -> bool {
     platform::control_sequences()
 }
 
-/// Whether standard output and standard error are one terminal, so that the private screen,
-/// switched and cleared through standard error, also holds and clears what goes to standard output.
-/// Output redirected to another terminal would stay there, on its main screen (AUD-008-SEC004).
-pub(crate) fn output_on_error_terminal() -> bool {
-    platform::output_on_error_terminal()
-}
-
 /// How long a lone Escape waits for the rest of an escape sequence. A terminal sends an arrow
 /// key's sequence at once, so an Escape that nothing follows within this time is the Escape key;
 /// MnemoCode waits as long (ESCAPE_DELAY_MS in its src/cli/terminal-input.ts).
@@ -342,27 +334,83 @@ trait KeySource {
     fn more_within(&mut self, delay: Duration) -> Result<bool, Failure>;
 }
 
-/// The keys typed at the terminal, read one byte at a time: what follows may be typed-ahead text,
-/// which stays in the system's queue, so that no copy of it lies here. Restoring the terminal
-/// discards it when a choice ends: a key pressed once too often must not end up in the next
-/// answer, such as a password.
-impl KeySource for raw_io::Stdin {
-    fn next_byte(&mut self) -> Result<Option<u8>, Failure> {
-        let mut byte = Zeroizing::new([0u8; 1]);
-        loop {
-            match self.read(&mut byte[..]) {
-                Ok(0) => return Ok(None),
-                Ok(_) => return Ok(Some(byte[0])),
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) => return Err(error.into()),
-            }
-        }
+/// The keys typed at the terminal through secret-protection-core's hidden input, which takes one
+/// character at a time: what follows may be typed-ahead text, which stays in the system's queue, so
+/// that no copy of it lies here, and the restore discards it when an answer or a choice ends, so
+/// that a key pressed once too often does not end up in the next answer, such as a password. Each
+/// character is given out one UTF-8 byte at a time, from a buffer that is wiped.
+struct Keys {
+    input: HiddenInput,
+    character: Zeroizing<[u8; 4]>,
+    /// The bytes of `character` still to give out: from `next` to `end`.
+    next: usize,
+    end: usize,
+}
+
+impl Keys {
+    /// Switches the terminal; Ctrl+C stays a signal, whose handler ends the tool (terminal.rs).
+    fn open() -> Result<Self, Failure> {
+        let switching = lock_switching();
+        HOLDS_SWITCHING.with(|holds| holds.set(true));
+        let opened = HiddenInput::open(CtrlC::Signal);
+        HOLDS_SWITCHING.with(|holds| holds.set(false));
+        drop(switching);
+        let input = opened.map_err(|error| not_hidden(&error))?;
+        Ok(Self {
+            input,
+            character: Zeroizing::new([0; 4]),
+            next: 0,
+            end: 0,
+        })
     }
 
-    /// The system alone is asked: this follows an Escape, of one byte, and only a longer character
-    /// leaves bytes in raw_io.
+    /// A reading cut short by a signal: the stop handler has put the terminal back or is about to,
+    /// and ends the tool; this thread takes part in that end (terminal.rs).
+    fn interrupted() -> ! {
+        crate::terminal::exit_cancelled()
+    }
+}
+
+impl io::Read for Keys {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let Some(first) = buffer.first_mut() else {
+            return Ok(0);
+        };
+        if self.next == self.end {
+            let character = match self.input.next_char() {
+                Ok(Some(character)) => character,
+                Ok(None) => return Ok(0),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => Self::interrupted(),
+                // Bytes that are not UTF-8: the answer is refused and asked again.
+                Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                    return Err(io::Error::new(error.kind(), "not valid UTF-8 text"))
+                }
+                Err(error) => return Err(error),
+            };
+            self.end = character.encode_utf8(&mut self.character[..]).len();
+            self.next = 0;
+        }
+        *first = self.character[self.next];
+        self.next += 1;
+        Ok(1)
+    }
+}
+
+impl KeySource for Keys {
+    fn next_byte(&mut self) -> Result<Option<u8>, Failure> {
+        let mut byte = Zeroizing::new([0u8; 1]);
+        Ok((io::Read::read(self, &mut byte[..])? == 1).then_some(byte[0]))
+    }
+
+    /// The rest of a character waits here; otherwise the terminal is asked.
     fn more_within(&mut self, delay: Duration) -> Result<bool, Failure> {
-        platform::input_within(delay)
+        if self.next < self.end {
+            return Ok(true);
+        }
+        match self.input.key_within(delay) {
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => Self::interrupted(),
+            waiting => waiting.map_err(|error| terminal_error("wait for a key from", &error)),
+        }
     }
 }
 
@@ -448,12 +496,12 @@ fn edit_line(
         return Ok(None);
     }
     // In the same buffer, under the same lock.
-    match LockedText::from_secret(line) {
-        Some(text) => Ok(Some(text)),
-        None => Err(Failure::invalid_input(
-            "The answer is not valid UTF-8 text.",
-        )),
-    }
+    LockedText::from_secret(line).map(Some).ok_or_else(not_utf8)
+}
+
+/// The refusal of an answer that is not UTF-8 text, which is asked again.
+fn not_utf8() -> Failure {
+    Failure::invalid_input("The answer is not valid UTF-8 text.")
 }
 
 /// The editing of [`edit_line`], into `line`, whose capacity it never exceeds.
@@ -482,7 +530,7 @@ impl<'e, 's> LineEditor<'e, 's> {
 
     /// Edits until the line ends; returns whether the person closed the input instead.
     fn edit(&mut self, reader: &mut impl io::Read) -> Result<bool, Failure> {
-        use keys::{BACKSPACE, CTRL_D, CTRL_U, CTRL_W, DELETE, TAB};
+        use keys::{BACKSPACE, CTRL_BACKSLASH, CTRL_D, CTRL_U, CTRL_W, CTRL_Z, DELETE, TAB};
 
         let mut byte = Zeroizing::new([0u8; 1]);
         loop {
@@ -491,7 +539,13 @@ impl<'e, 's> LineEditor<'e, 's> {
                 Ok(0) => return self.end(),
                 Ok(_) => {}
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                    return Err(not_utf8());
+                }
                 Err(error) => return Err(error.into()),
+            }
+            if matches!(byte[0], CTRL_BACKSLASH | CTRL_Z) && self.content == Content::Answer {
+                crate::terminal::exit_cancelled();
             }
             let words = self.content.completes_from();
             match (byte[0], words) {
@@ -686,20 +740,20 @@ fn last_cell(line: &[u8], entries: &[Entry]) -> Vec<(usize, usize)> {
 #[cfg(unix)]
 #[allow(
     unsafe_code,
-    reason = "changing the terminal settings needs the operating system's terminal calls, which \
-              Rust offers only through unsafe foreign functions"
+    reason = "reading and setting the terminal's settings and size needs the operating system's \
+              terminal calls, which Rust offers only through unsafe foreign functions"
 )]
 mod platform {
     use std::io;
     use std::mem::MaybeUninit;
-    use std::ptr;
-    use std::time::Duration;
 
     use super::terminal_error;
     use crate::exit::Failure;
 
-    pub(super) type Settings = libc::termios;
+    pub(crate) type Settings = libc::termios;
 
+    /// The settings of the terminal on standard input, which the start menu keeps around a
+    /// command that may end with the terminal switched.
     pub(crate) fn current() -> Result<Settings, Failure> {
         current_on(libc::STDIN_FILENO)
     }
@@ -709,76 +763,18 @@ mod platform {
         let mut settings = MaybeUninit::<libc::termios>::uninit();
         // SAFETY: tcgetattr fills the whole structure when it returns 0.
         if unsafe { libc::tcgetattr(descriptor, settings.as_mut_ptr()) } != 0 {
-            return Err(terminal_error("read the settings of"));
+            return Err(terminal_error(
+                "read the settings of",
+                &io::Error::last_os_error(),
+            ));
         }
         // SAFETY: initialised by the successful tcgetattr above.
         Ok(unsafe { settings.assume_init() })
     }
 
-    pub(super) fn hide(original: &Settings) -> Result<(), Failure> {
-        hide_on(libc::STDIN_FILENO, original)
-    }
-
-    /// The modes of the terminal's own echo and line editing, which a hidden prompt switches off.
-    const ECHO_AND_EDITING: libc::tcflag_t = libc::ECHO | libc::ICANON | libc::IEXTEN;
-
-    /// [`hide`] for the terminal on `descriptor`.
-    pub(super) fn hide_on(descriptor: libc::c_int, original: &Settings) -> Result<(), Failure> {
-        let mut hidden = *original;
-        // No echo and no line mode: this module edits the line. ISIG keeps Ctrl+C as the
-        // interrupt key; quit and suspend become ordinary characters.
-        hidden.c_lflag &= !ECHO_AND_EDITING;
-        hidden.c_lflag |= libc::ISIG;
-        hidden.c_cc[libc::VQUIT] = libc::_POSIX_VDISABLE;
-        hidden.c_cc[libc::VSUSP] = libc::_POSIX_VDISABLE;
-        // A read returns as soon as one byte is there.
-        hidden.c_cc[libc::VMIN] = 1;
-        hidden.c_cc[libc::VTIME] = 0;
-        // No flow control (Ctrl+S, Ctrl+Q) and no changes to the bytes.
-        hidden.c_iflag &= !(libc::IXON | libc::ISTRIP | libc::INLCR | libc::IGNCR | libc::ICRNL);
-        // SAFETY: a valid termios for the terminal on `descriptor`.
-        if unsafe { libc::tcsetattr(descriptor, libc::TCSANOW, &hidden) } != 0 {
-            return Err(terminal_error("hide the input on"));
-        }
-        // tcsetattr succeeds when any one of the changes was made (POSIX), so the terminal is
-        // asked what it does now before anything is read.
-        if !echo_off(&current_on(descriptor)?) {
-            return Err(super::echo_stays_on());
-        }
-        Ok(())
-    }
-
-    /// Whether `settings` have neither the terminal's echo nor its own line editing.
-    pub(super) fn echo_off(settings: &Settings) -> bool {
-        settings.c_lflag & ECHO_AND_EDITING == 0
-    }
-
-    /// The menu's keys need the same settings as a hidden line: every byte at once, no echo.
-    pub(super) fn single_keys(original: &Settings) -> Result<(), Failure> {
-        hide(original)
-    }
-
     /// A Unix terminal carries out control sequences as they come.
     pub(super) fn control_sequences() -> bool {
         true
-    }
-
-    pub(super) fn output_on_error_terminal() -> bool {
-        same_terminal(libc::STDOUT_FILENO, libc::STDERR_FILENO)
-    }
-
-    /// Whether two descriptors are the same terminal: character devices with the same device
-    /// number. Two terminals of one system, such as two pseudo-terminals, have different numbers.
-    pub(super) fn same_terminal(first: libc::c_int, second: libc::c_int) -> bool {
-        let device = |descriptor| {
-            let mut status = MaybeUninit::<libc::stat>::zeroed();
-            // SAFETY: fstat fills the stat when it returns 0; it was zeroed before.
-            let read = unsafe { libc::fstat(descriptor, status.as_mut_ptr()) };
-            // SAFETY: all zero bytes are a valid stat, and a successful call filled it.
-            let status = unsafe { status.assume_init() };
-            (read == 0 && status.st_mode & libc::S_IFMT == libc::S_IFCHR).then_some(status.st_rdev)
-        };
-        matches!((device(first), device(second)), (Some(first), Some(second)) if first == second)
     }
 
     /// The columns and rows of the terminal on standard error, 0 for one it does not report.
@@ -791,39 +787,10 @@ mod platform {
         (read == 0).then_some((usize::from(size.ws_col), usize::from(size.ws_row)))
     }
 
-    /// Whether a byte arrives on standard input within `delay`. select, not poll: macOS's poll
-    /// does not support terminals.
-    pub(super) fn input_within(delay: Duration) -> Result<bool, Failure> {
-        loop {
-            // SAFETY: an fd_set and a timeval on the stack that select may change, for standard
-            // input only; all zero bytes are a valid fd_set.
-            let ready = unsafe {
-                let mut readable = MaybeUninit::<libc::fd_set>::zeroed().assume_init();
-                libc::FD_ZERO(&mut readable);
-                libc::FD_SET(libc::STDIN_FILENO, &mut readable);
-                let mut timeout = libc::timeval {
-                    tv_sec: delay.as_secs() as libc::time_t,
-                    tv_usec: delay.subsec_micros() as libc::suseconds_t,
-                };
-                libc::select(
-                    libc::STDIN_FILENO + 1,
-                    &mut readable,
-                    ptr::null_mut(),
-                    ptr::null_mut(),
-                    &mut timeout,
-                )
-            };
-            match ready {
-                -1 if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted => continue,
-                -1 => return Err(terminal_error("wait for a key from")),
-                count => return Ok(count > 0),
-            }
-        }
-    }
-
-    /// Restores `original` and discards what was typed and not read, as a password prompt does:
-    /// the rest of a paste must not reach the next answer or, once the tool ends, the shell. A key
-    /// that arrives after the input is dropped goes to the next reader (see [`restore_on`]).
+    /// Puts back `original` after a command of the start menu that ended without doing so, and
+    /// discards what was typed and not read: the rest of a paste must not reach the next answer or,
+    /// once the tool ends, the shell. A key that arrives after the input is dropped goes to the next
+    /// reader (see [`restore_on`]).
     pub(crate) fn restore(original: &Settings) {
         restore_on(libc::STDIN_FILENO, original);
     }
@@ -857,84 +824,43 @@ mod platform {
         io::Error::last_os_error().kind() == io::ErrorKind::Interrupted
     }
 }
-
 #[cfg(windows)]
 #[allow(
     unsafe_code,
-    reason = "changing the console modes needs the operating system's console calls, which Rust \
-              offers only through unsafe foreign functions"
+    reason = "reading and setting the console's modes and size needs the operating system's \
+              console calls, which Rust offers only through unsafe foreign functions"
 )]
 mod platform {
-    use std::time::{Duration, Instant};
+    use std::io;
 
     use windows_sys::Win32::System::Console::{
         FlushConsoleInputBuffer, GetConsoleMode, GetConsoleScreenBufferInfo, GetStdHandle,
-        PeekConsoleInputW, SetConsoleMode, CONSOLE_MODE, CONSOLE_SCREEN_BUFFER_INFO,
-        ENABLE_ECHO_INPUT, ENABLE_LINE_INPUT, ENABLE_PROCESSED_INPUT,
-        ENABLE_VIRTUAL_TERMINAL_INPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING, INPUT_RECORD, KEY_EVENT,
-        STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+        SetConsoleMode, CONSOLE_MODE, CONSOLE_SCREEN_BUFFER_INFO,
+        ENABLE_VIRTUAL_TERMINAL_PROCESSING, STD_ERROR_HANDLE, STD_INPUT_HANDLE,
     };
 
     use super::terminal_error;
     use crate::exit::Failure;
 
-    pub(super) type Settings = CONSOLE_MODE;
+    pub(crate) type Settings = CONSOLE_MODE;
 
+    /// The mode of the console's input, which the start menu keeps around a command that may end
+    /// with the console switched.
     pub(crate) fn current() -> Result<Settings, Failure> {
         let mut mode: CONSOLE_MODE = 0;
         // SAFETY: a plain console call on the standard input handle.
         if unsafe { GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mut mode) } == 0 {
-            return Err(terminal_error("read the settings of"));
+            return Err(terminal_error(
+                "read the settings of",
+                &io::Error::last_os_error(),
+            ));
         }
         Ok(mode)
     }
 
-    pub(super) fn hide(original: &Settings) -> Result<(), Failure> {
-        // No echo and no line mode: this module edits the line. Processed input keeps Ctrl+C as
-        // the cancel key; without line input the console acts on no other key.
-        let hidden = (original & !(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT)) | ENABLE_PROCESSED_INPUT;
-        // SAFETY: a plain console call on the standard input handle.
-        if unsafe { SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), hidden) } == 0 {
-            return Err(terminal_error("hide the input on"));
-        }
-        read_back_echo_off()
-    }
-
-    /// Asks the console what it does now, before anything is read: neither echo nor its own line
-    /// editing may be left on.
-    fn read_back_echo_off() -> Result<(), Failure> {
-        if current()? & (ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT) != 0 {
-            return Err(super::echo_stays_on());
-        }
-        Ok(())
-    }
-
-    /// As for a hidden line, and the console sends the arrow keys as VT escape sequences, as a
-    /// Unix terminal does (Windows 10 and later). The menu redraws itself with VT cursor
-    /// sequences on standard error, so the console is also asked to carry those out there; that
-    /// output mode stays on, as for any program that writes colours.
-    pub(super) fn single_keys(original: &Settings) -> Result<(), Failure> {
-        let keys = (original & !(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT))
-            | ENABLE_PROCESSED_INPUT
-            | ENABLE_VIRTUAL_TERMINAL_INPUT;
-        // SAFETY: plain console calls on the standard handles.
-        unsafe {
-            if SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), keys) == 0 {
-                return Err(terminal_error("read single keys from"));
-            }
-            let output = GetStdHandle(STD_ERROR_HANDLE);
-            let mut mode: CONSOLE_MODE = 0;
-            if GetConsoleMode(output, &mut mode) == 0
-                || SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) == 0
-            {
-                return Err(terminal_error("draw the menu on"));
-            }
-        }
-        read_back_echo_off()
-    }
-
     /// Asks the console to carry out the VT control sequences written to standard error, such as
-    /// switching to the alternate screen; whether it agreed. The mode stays on, as in single_keys.
+    /// switching to the alternate screen and the menu's cursor moves; whether it agreed. The mode
+    /// stays on, as for any program that writes colours.
     pub(super) fn control_sequences() -> bool {
         // SAFETY: plain console calls on the standard error handle.
         unsafe {
@@ -942,17 +868,6 @@ mod platform {
             let mut mode: CONSOLE_MODE = 0;
             GetConsoleMode(output, &mut mode) != 0
                 && SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0
-        }
-    }
-
-    /// A process has one console: standard output and standard error, when both are consoles,
-    /// are that one.
-    pub(super) fn output_on_error_terminal() -> bool {
-        let mut mode: CONSOLE_MODE = 0;
-        // SAFETY: plain console calls on the standard output and error handles.
-        unsafe {
-            GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mut mode) != 0
-                && GetConsoleMode(GetStdHandle(STD_ERROR_HANDLE), &mut mode) != 0
         }
     }
 
@@ -969,54 +884,6 @@ mod platform {
                 side(info.srWindow.Top, info.srWindow.Bottom).unwrap_or(0),
             )
         })
-    }
-
-    /// Whether a typed character arrives within `delay`. The console has no wait for that alone:
-    /// its queue also holds events that give no character, such as the release of the Escape key
-    /// itself, so the queue is looked at every few milliseconds until the time is up.
-    pub(super) fn input_within(delay: Duration) -> Result<bool, Failure> {
-        const LOOK_EVERY: Duration = Duration::from_millis(5);
-        let end = Instant::now() + delay;
-        loop {
-            if character_waiting()? {
-                return Ok(true);
-            }
-            if Instant::now() >= end {
-                return Ok(false);
-            }
-            std::thread::sleep(LOOK_EVERY);
-        }
-    }
-
-    /// Whether the console's queue holds a key press with a character. With VT input, the rest of
-    /// an arrow key's sequence arrives as such presses.
-    fn character_waiting() -> Result<bool, Failure> {
-        // More than the events of one key's sequence, with their releases.
-        const EVENTS: usize = 32;
-        let mut events = [INPUT_RECORD::default(); EVENTS];
-        let mut count = 0u32;
-        // SAFETY: room for EVENTS records; peeking leaves the events in the queue.
-        let peeked = unsafe {
-            PeekConsoleInputW(
-                GetStdHandle(STD_INPUT_HANDLE),
-                events.as_mut_ptr(),
-                EVENTS as u32,
-                &mut count,
-            )
-        };
-        if peeked == 0 {
-            return Err(terminal_error("look at the keys of"));
-        }
-        let typed = events[..count as usize].iter().any(|event| {
-            // SAFETY: the union holds a key event when EventType says so, and its character is
-            // read as the UTF-16 unit that the W function fills in.
-            event.EventType == KEY_EVENT as u16
-                && unsafe {
-                    event.Event.KeyEvent.bKeyDown != 0
-                        && event.Event.KeyEvent.uChar.UnicodeChar != 0
-                }
-        });
-        Ok(typed)
     }
 
     /// Restores `original` and discards what was typed and not read, as on Unix.
@@ -1072,24 +939,6 @@ mod tests {
         }
     }
 
-    /// AUD-008-SEC004: two pseudo-terminals are two terminals; one descriptor of each, or a file,
-    /// is told apart from the same terminal opened twice.
-    #[cfg(unix)]
-    #[test]
-    fn two_terminals_are_told_apart() {
-        use std::os::fd::AsRawFd;
-        let first = Pty::open();
-        let second = Pty::open();
-        // SAFETY: dup copies a descriptor that is open.
-        let first_again = unsafe { libc::dup(first.follower) };
-        let file = std::fs::File::open("/dev/null").unwrap();
-        assert!(platform::same_terminal(first.follower, first_again));
-        assert!(!platform::same_terminal(first.follower, second.follower));
-        assert!(!platform::same_terminal(first.follower, file.as_raw_fd()));
-        // SAFETY: opened above and closed once; the pseudo-terminals close their own.
-        unsafe { libc::close(first_again) };
-    }
-
     /// A pseudo-terminal, both ends, closed when dropped.
     #[cfg(unix)]
     struct Pty {
@@ -1129,28 +978,6 @@ mod tests {
         }
     }
 
-    /// A terminal switched for a hidden prompt reads back without echo and line editing, and the
-    /// read-back tells such settings from a terminal whose echo stayed on.
-    #[cfg(unix)]
-    #[test]
-    fn hiding_reads_the_terminal_back() {
-        let pty = Pty::open();
-        let original = platform::current_on(pty.follower).unwrap();
-        assert!(!platform::echo_off(&original), "a new terminal echoes");
-        platform::hide_on(pty.follower, &original).unwrap();
-        let hidden = platform::current_on(pty.follower).unwrap();
-        assert!(platform::echo_off(&hidden));
-        // A terminal that kept any one of the three modes is refused.
-        for mode in [libc::ECHO, libc::ICANON, libc::IEXTEN] {
-            let mut kept = hidden;
-            kept.c_lflag |= mode;
-            assert!(
-                !platform::echo_off(&kept),
-                "mode {mode:#x} passed for hidden"
-            );
-        }
-    }
-
     /// Makes [`secrets_are_read_past_the_standard_library_buffer`] the child that reads, and says
     /// from what.
     #[cfg(unix)]
@@ -1165,7 +992,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn secrets_are_read_past_the_standard_library_buffer() {
-        use std::io::Write;
+        use std::io::{Read, Write};
         use std::os::fd::BorrowedFd;
         use std::process::Stdio;
 
@@ -1173,11 +1000,13 @@ mod tests {
             if case == "terminal" {
                 // As read_line reads a hidden line and a list a key; then, before the terminal is
                 // restored, the rest must still wait on standard input.
-                let waiting = with_terminal_switched(platform::hide, || {
-                    let answer = edit_line(&mut raw_io::Stdin::default(), None, Content::Password)?;
+                let waiting = with_hidden_keys(|keys| {
+                    // The keys waiting when the input opens are dropped: the test types only now.
+                    io::stderr().write_all(READY)?;
+                    let answer = edit_line(keys, None, Content::Password)?;
                     assert_eq!(answer.unwrap().to_string(), "secret");
-                    assert_eq!(read_key(&mut raw_io::Stdin::default())?, Key::Enter);
-                    platform::input_within(Duration::ZERO)
+                    assert_eq!(read_key(keys)?, Key::Enter);
+                    keys.more_within(Duration::ZERO)
                 });
                 assert!(waiting.unwrap(), "what follows the answer was read ahead");
             } else {
@@ -1194,13 +1023,17 @@ mod tests {
         // SAFETY: a valid termios for this terminal.
         let set = unsafe { libc::tcsetattr(pty.follower, libc::TCSANOW, &quiet) };
         assert_eq!(set, 0);
+        // SAFETY: the follower stays open while it is borrowed.
+        let follower = unsafe { BorrowedFd::borrow_raw(pty.follower) };
+        let mut child = child_of("terminal", follower.try_clone_to_owned().unwrap().into());
+        let mut ready = [0u8; READY.len()];
+        child.stderr.take().unwrap().read_exact(&mut ready).unwrap();
+        assert_eq!(&ready, READY);
         let typed = b"secret\r\rnext";
         // SAFETY: the bytes are valid for reads of their length.
         let written = unsafe { libc::write(pty.leader, typed.as_ptr().cast(), typed.len()) };
         assert_eq!(usize::try_from(written).unwrap(), typed.len());
-        // SAFETY: the follower stays open while it is borrowed.
-        let follower = unsafe { BorrowedFd::borrow_raw(pty.follower) };
-        read_one_answer_in_a_child("terminal", follower.try_clone_to_owned().unwrap().into());
+        passed("terminal", child);
         assert_eq!(
             left_on_terminal(pty.follower),
             b"",
@@ -1216,17 +1049,35 @@ mod tests {
         assert_eq!(left, b"second\n");
     }
 
+    /// What the child of the terminal case writes to standard error once its input is open.
+    #[cfg(unix)]
+    const READY: &[u8] = b"input open\n";
+
     /// Runs [`secrets_are_read_past_the_standard_library_buffer`] in a child process that reads one
     /// answer of `case` from `input`.
     #[cfg(unix)]
     fn read_one_answer_in_a_child(case: &str, input: std::process::Stdio) {
+        passed(case, child_of(case, input));
+    }
+
+    /// Starts the child that reads one answer of `case` from `input`.
+    #[cfg(unix)]
+    fn child_of(case: &str, input: std::process::Stdio) -> std::process::Child {
         let name = "hidden_input::tests::secrets_are_read_past_the_standard_library_buffer";
-        let child = std::process::Command::new(std::env::current_exe().unwrap())
+        std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", name])
             .env(CHILD, case)
             .stdin(input)
-            .output()
-            .unwrap();
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    }
+
+    /// Waits for `child`, which must pass its one test.
+    #[cfg(unix)]
+    fn passed(case: &str, child: std::process::Child) {
+        let child = child.wait_with_output().unwrap();
         let report = String::from_utf8_lossy(&child.stdout);
         assert!(child.status.success(), "{case}: {report}");
         assert!(report.contains("1 passed"), "{case}: {report}");
@@ -1262,6 +1113,23 @@ mod tests {
         assert!(drawing_at_end().is_some());
     }
 
+    /// A prompt that switches the terminal waits while an end of the tool holds the switch, as it
+    /// does from its restore until the tool has ended, so that no prompt hides the terminal again
+    /// after a cancel has put it back.
+    #[test]
+    fn a_switch_waits_for_an_end_that_has_restored_the_terminal() {
+        let held = lock_switching();
+        let opening = std::thread::spawn(|| Keys::open().is_ok());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(
+            !opening.is_finished(),
+            "the terminal was switched after the restore"
+        );
+        drop(held);
+        // Without a terminal under the tests the switch is refused, once it may run.
+        opening.join().unwrap();
+    }
+
     /// A restore drops what was typed and not read and sets the settings at once, without waiting
     /// for output that nobody reads, as TCSAFLUSH waits on macOS: Ctrl+C would wait with it
     /// (AUD-051-SEC002).
@@ -1270,7 +1138,11 @@ mod tests {
     fn a_restore_does_not_wait_for_output_nobody_reads() {
         let pty = Pty::open();
         let original = platform::current_on(pty.follower).unwrap();
-        platform::hide_on(pty.follower, &original).unwrap();
+        let mut hidden = original;
+        hidden.c_lflag &= !(libc::ECHO | libc::ICANON | libc::IEXTEN);
+        // SAFETY: a valid termios for this terminal.
+        let set = unsafe { libc::tcsetattr(pty.follower, libc::TCSANOW, &hidden) };
+        assert_eq!(set, 0);
         for (descriptor, bytes) in [
             (pty.follower, &[b'x'; 64][..]),
             (pty.leader, b"rest of a paste"),
@@ -1296,12 +1168,12 @@ mod tests {
     }
 
     #[test]
-    fn hidden_input_refuses_when_echo_stays_on() {
-        let refusal = echo_stays_on();
+    fn hidden_input_refuses_when_the_terminal_stays_as_it_was() {
+        let refusal = not_hidden(&io::Error::other("echo on"));
         assert_eq!(refusal.exit_code, crate::exit::INTERNAL_ERROR);
         assert_eq!(
             refusal.message,
-            "The terminal did not turn its echo off; no secret was read."
+            "The terminal could not hide what is typed (echo on); no secret was read."
         );
     }
 

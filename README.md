@@ -110,7 +110,8 @@ other audited @scure and @noble libraries that the multi-chain wallet tools use.
 
 Memory can reach disk through swap or hibernation. On Linux MHFE tries to forbid itself swap;
 where it cannot and swap is not encrypted, it asks whether to continue. It also warns when secret
-memory cannot be locked. On Windows use BitLocker or no page file; macOS encrypts its swap. See
+memory cannot be locked. On Windows it warns at every reservation of Argon2's memory, which can
+reach the page file there: use BitLocker or no page file. macOS encrypts its swap. See
 [Security](https://github.com/hobby-eng/mhfe/blob/main/SECURITY.md#swap-and-hibernation) for the protections and limits on each system.
 
 <a id="commands"></a>

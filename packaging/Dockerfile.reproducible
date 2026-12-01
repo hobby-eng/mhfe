@@ -67,10 +67,10 @@ RUN curl --fail --silent --show-error --location \
          --target x86_64-pc-windows-gnu --target x86_64-apple-darwin \
          --target aarch64-apple-darwin --component rustfmt --component clippy \
     && rm /tmp/rustup-init \
-    && cargo install wasm-bindgen-cli --version 0.2.129 --locked \
+    && cargo install wasm-bindgen-cli --version 0.2.130 --locked \
     && cargo install cargo-zigbuild --version "${CARGO_ZIGBUILD_VERSION}" --locked \
     && test "$(rustc --version | cut -d ' ' -f 1-2)" = "rustc 1.99.1" \
-    && test "$(wasm-bindgen --version)" = "wasm-bindgen 0.2.129"
+    && test "$(wasm-bindgen --version)" = "wasm-bindgen 0.2.130"
 
 RUN curl --fail --silent --show-error --location \
       "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" \

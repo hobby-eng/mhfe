@@ -104,9 +104,9 @@ impl ScrollScreen {
 
     /// Shows the lines kept under the command's `title`, from the top, and lets the person scroll
     /// through them until Enter or Escape, after which the caller clears the screen. Keys pressed
-    /// before, such as during the work, are discarded, so that none ends the wait at once.
+    /// before, such as during the work, are dropped when the terminal is switched, so that none
+    /// ends the wait at once; the lines are drawn after the switch.
     pub(crate) fn scroll(&self, title: &str) -> Result<(), Failure> {
-        hidden_input::with_keys(|_| Ok(()))?;
         let mut top = 0;
         hidden_input::with_keys(|next_key| loop {
             let page = self.draw(title, &mut top)?;

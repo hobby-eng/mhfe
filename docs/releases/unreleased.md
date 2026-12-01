@@ -33,6 +33,27 @@ container made with 0.4.0 to 0.7.0 opens as before.
 
 ## Security
 
+- **The terminal, the private screen and a script's answers are secret-protection-core's.** It
+  switches the terminal for every prompt and list and reads the switch back. Keys typed before a
+  prompt appears are dropped, and Ctrl+C no longer drops output, such as a private screen's
+  clearing. The private screen is its session, whose terminal a command opens before isolation. A
+  script's answer is read one byte at a time. MHFE keeps its line editor, hints and menus.
+- **Freed memory is wiped:** the program and the browser package use secret-protection-core's
+  allocator, which wipes every block before freeing it, so copies a library makes of a secret do
+  not stay behind.
+- **Argon2's threads run on protected stacks** on Linux and macOS (mhfe-core 0.4.0): locked where
+  the lock limit allows, out of core dumps and child processes, and wiped when the work ends.
+- **A command gives up its controlling terminal** on Linux and macOS, so code in it cannot type
+  commands that the shell would run, which macOS's sandbox allowed. Ctrl+C still reaches it.
+- **A command limits its memory** on Linux and Windows to what the computer had free at its start
+  plus 256 MiB, so a runaway allocation ends it rather than pushing secrets out to swap.
+- **Any swap now leads to the scope without swap** on Linux, zram included, and
+  secret-protection-core tells encrypted swap apart, dm-crypt also under LVM or RAID.
+- **Windows warns at every reservation of Argon2's memory** that it can reach the page file or an
+  error report, as the threads' stacks always can there. Before, it asked only when the work area
+  was not locked; a question now would stop every script.
+- **A password or passphrase that the system has no memory for is refused** instead of ending the
+  program (mhfe-core 0.4.0).
 - **A command stops before its first question when other programs could read its memory**: on
   Linux in a sandbox such as Flatpak, a container, a user namespace its user owns or under a
   debugger, and on macOS in a program without the hardened runtime. It used to warn and go on.
@@ -74,7 +95,8 @@ container made with 0.4.0 to 0.7.0 opens as before.
   restored.
 - **Ctrl+C after an unverified container was shown** always says that it is not verified: from
   its first word on, and after a failed check too.
-- **The search for missing container words** wipes its copies of the container's word numbers.
+- **The search for missing container words** keeps the container's word numbers and every
+  candidate's in pages of their own, locked where the system allows, and wipes every copy.
 - **Browser package:** a worker wipes the secrets it was given before it replies, as the page ends
   it on the reply; a container phrase or card of more than 8192 characters is refused before it
   reaches the worker.
@@ -99,9 +121,16 @@ container made with 0.4.0 to 0.7.0 opens as before.
 
 ## Builds
 
-- **mhfe-core moves to 0.3.0, from crates.io**: it takes the protection of secrets and the isolation
-  from secret-protection-core 0.2.0, and the repair words' code from reed-solomon-core 0.2.0. Cards
+- **mhfe-core moves to 0.4.0, from crates.io**: it takes the protection of secrets and the isolation
+  from secret-protection-core 0.3.1, and the repair words' code from reed-solomon-core 0.3.0. Cards
   and repairs are unchanged.
+- **MHFE's own copies of what secret-protection-core does are gone:** its terminal switching, its
+  reader of standard input, its private screen's sequences, its closing of inherited descriptors
+  and its readers of the swap areas and of the control group's swap limit.
+- **Dependencies updated:** clap 4.6.10, sha2 0.11.3, ctrlc 3.5.3, wasm-bindgen 0.2.130 and its
+  command-line tool, js-sys 0.3.107, and for the tools nix 0.32.0 and libfuzzer-sys 0.4.13.
+  bitcoin_hashes stays on 0.14, the line bip39 uses, and windows-sys on 0.61, the line
+  secret-protection-core uses, so the program holds one copy of each.
 - **The macOS archives are reproducible too.** Zig links them in the same Docker build as the
   other four, without Apple's SDK, so all six archives can be rebuilt byte for byte and compared
   with the published ones. The release workflow then runs the self-test and the terminal suite of

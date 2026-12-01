@@ -1,30 +1,31 @@
 //! What the tool does around mhfe-core's isolation, which keeps secrets inside this process and the
 //! process offline:
 //!
-//! - [`enter`] applies that isolation and keeps what it read back, which [`CoreDumpCheck`] and
-//!   [`IsolationCheck`] report as parts of the checks at start (startup.rs) and of `mhfe self-test`;
+//! - [`enter`] closes the descriptors the process was started with, opens the terminal of the
+//!   private screen, applies that isolation and keeps what it read back, which [`CoreDumpCheck`]
+//!   and [`IsolationCheck`] report as parts of the checks at start (startup.rs) and of
+//!   `mhfe self-test`;
 //! - on Unix, Ctrl+C, SIGTERM and a closed terminal (SIGHUP) run the tool's stop handler on a
 //!   thread of its own, and Ctrl+\ and Ctrl+Z end the tool as Ctrl+C does, so that no key leaves a
 //!   secret on the screen;
-//! - a warning when swap could write memory to a disk without encryption. Argon2's work area is
-//!   kept out of swap only where the limit on locked memory holds all of it (src/memory.rs), and
-//!   from its blocks a password guess can be tested cheaply, so unencrypted swap matters.
+//! - a scope without swap, or a question when swap could write memory to a disk without
+//!   encryption, as secret-protection-core tells it. Argon2's work area is kept out of swap only
+//!   where the limit on locked memory holds all of it (src/memory.rs), and from its blocks a
+//!   password guess can be tested cheaply, so unencrypted swap matters.
 
 #![allow(
     unsafe_code,
-    reason = "sigaction, raise, kill, waitid, pipe, read, write, close, close_range, fcntl and \
-              getrlimit are operating-system calls that Rust offers only through unsafe foreign \
-              functions"
+    reason = "sigaction, raise, kill, waitid, pipe, read, write, fcntl and getrlimit are \
+              operating-system calls that Rust offers only through unsafe foreign functions, and \
+              secret-protection-core's close_inherited is unsafe"
 )]
 
-use std::fs;
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 use mhfe::self_check::{ComponentCheck, ComponentOutcome, Tier};
 use mhfe_core::protect::Isolation;
-use secret_protection_core::Options;
+use secret_protection_core::{Options, SwapError};
 
 use crate::exit::Failure;
 
@@ -34,62 +35,71 @@ static REPORT: OnceLock<Isolation> = OnceLock::new();
 static INHERITED_CLOSED: AtomicBool = AtomicBool::new(false);
 
 /// The protections a command adds to those every isolation applies, none of which it needs: on
-/// Linux no file locks, no `sendmsg` and signals only to itself; on Windows no new executable code
-/// and only DLLs that Microsoft signed. Each system ignores the others' options.
-const OPTIONS: Options = Options::new()
-    .refuse_file_locks()
-    .refuse_sendmsg()
-    .signals_to_self_only()
-    .refuse_dynamic_code()
-    .microsoft_signed_only();
+/// Linux no file locks, no `sendmsg` and signals only to itself; on Linux and Windows a limit on its
+/// memory; on Unix but Android and iOS no controlling terminal, so that no code in the process can
+/// type commands into it, while the terminal stays on the standard streams and its Ctrl+C still
+/// reaches the tool; on Windows no new executable code and only DLLs that Microsoft signed. Each
+/// system ignores the others' options.
+fn options() -> Options {
+    Options::new()
+        .refuse_file_locks()
+        .refuse_sendmsg()
+        .signals_to_self_only()
+        .leave_terminal()
+        .refuse_dynamic_code()
+        .microsoft_signed_only()
+        .limit_memory(memory_limit_mebibytes())
+}
+
+/// The most memory a command may use for its data, in MiB: what the computer had free at its start
+/// and 256 MiB for the program around Argon2's work area, which the command holds to that free
+/// memory (mhfe::engine::check_can_run). A runaway allocation then ends the command rather than
+/// pushing memory that holds secrets out to swap. 0, no limit, where free memory is not known or
+/// is above what secret-protection-core takes, 65,535 MiB, as a high memory level needs.
+fn memory_limit_mebibytes() -> u16 {
+    /// Room for the program beside the work area: its threads' stacks, buffers and the rest.
+    const PROGRAM_MIB: u64 = 256;
+    mhfe::engine::available_memory_bytes()
+        .map(|bytes| bytes / (1 << 20) + PROGRAM_MIB)
+        .and_then(|mebibytes| u16::try_from(mebibytes).ok())
+        .unwrap_or(0)
+}
 
 /// Applies what this system offers against a secret leaving the process, for good, and keeps what
 /// reads back as holding. All of it takes a process of one thread (main.rs). Isolation leaves
-/// open descriptors usable, so those the process was started with are closed first.
+/// open descriptors usable, so those the process was started with are closed first; then the
+/// terminal of the private screen is opened, which the isolation would refuse later (terminal.rs).
 pub(crate) fn enter() {
     REPORT.get_or_init(|| {
-        close_inherited();
-        let report = Isolation::enter_with(OPTIONS);
-        INHERITED_CLOSED.store(only_standard_streams(), Ordering::Relaxed);
+        let kept = close_inherited();
+        // Where standard error is no terminal there is no private screen to prepare.
+        let screen = secret_protection_core::PrivateScreen::prepare()
+            .ok()
+            .flatten();
+        let report = Isolation::enter_with(options());
+        let expected: Vec<i32> = [0, 1, 2].into_iter().chain(kept).chain(screen).collect();
+        INHERITED_CLOSED.store(only(&expected), Ordering::Relaxed);
         report
     });
 }
 
-/// Whether secret-protection-core's census of the process finds no descriptor open beyond standard
-/// input, output and error and no shared memory it can write: the check to make after isolation,
-/// as no new channel can open then. Windows offers no census.
-fn only_standard_streams() -> bool {
-    secret_protection_core::open_channels().is_ok_and(|channels| channels.only(&[0, 1, 2]).is_ok())
+/// Whether secret-protection-core's census of the process finds no descriptor open but `expected`
+/// and no shared memory it can write: the check to make after isolation, as no new channel can open
+/// then. Windows offers no census.
+fn only(expected: &[i32]) -> bool {
+    secret_protection_core::open_channels().is_ok_and(|channels| channels.only(expected).is_ok())
 }
 
-/// Closes every descriptor above standard input, output and error: one the starting program left
-/// open, such as a socket, a pipe or a file open for writing, would stay a way out of isolation.
-/// The tool holds none of its own at this point. [`only_standard_streams`] then checks what is
-/// left. Windows hands a program only the handles its parent marked for it, and it is not told
-/// which.
-fn close_inherited() {
-    #[cfg(target_os = "linux")]
-    // SAFETY: close_range takes integers and closes descriptors only, none of which this process
-    // uses: it has one thread and holds no file at this point.
-    if unsafe { libc::syscall(libc::SYS_close_range, 3_u32, u32::MAX, 0_u32) } == 0 {
-        return;
-    }
-    #[cfg(unix)]
-    {
-        // Where close_range is missing, every number up to the limit on open descriptors.
-        let mut limit = libc::rlimit {
-            rlim_cur: 0,
-            rlim_max: 0,
-        };
-        // SAFETY: getrlimit writes the struct, which lives for the call.
-        if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) } == 0 {
-            let top = libc::c_int::try_from(limit.rlim_cur.min(1 << 20)).unwrap_or(0);
-            for descriptor in 3..top {
-                // SAFETY: close takes an integer; the same holds as for close_range above.
-                unsafe { libc::close(descriptor) };
-            }
-        }
-    }
+/// Closes every descriptor above standard input, output and error through secret-protection-core:
+/// one the starting program left open, such as a socket, a pipe or a file open for writing, would
+/// stay a way out of isolation. None is kept: the tool needs none of them. Returns the descriptors
+/// that stayed, which [`only`] then expects; none on Windows, which hands a program only the handles
+/// its parent marked for it, and does not say which.
+fn close_inherited() -> Vec<i32> {
+    // SAFETY: called first in a command's preparation (main.rs), while the process has one thread
+    // and nothing in it owns a descriptor from 3 on: the tool opens its files later.
+    unsafe { secret_protection_core::close_inherited(secret_protection_core::Keep::Nothing) }
+        .unwrap_or_default()
 }
 
 /// What holds against a secret leaving the process, as [`enter`] read it back; before it, nothing.
@@ -109,6 +119,8 @@ pub(crate) fn inject_report() {
     report.file_locks_refused = true;
     report.sendmsg_refused = true;
     report.signals_to_self_only = true;
+    report.memory_limited = true;
+    report.no_controlling_terminal = true;
     report.dynamic_code_refused = true;
     report.microsoft_signed_only = true;
     INHERITED_CLOSED.store(true, Ordering::Relaxed);
@@ -301,7 +313,7 @@ pub(crate) const ISOLATION_ID: &str = "isolation";
 
 /// The `isolation` check: whether [`enter`] kept other programs out of the memory of this process,
 /// closed the network, refused file writes, covered every thread, on Unix closed the descriptors
-/// the process was started with, and refused what [`OPTIONS`] asks for on this system. Memory that
+/// the process was started with, and refused what [`options`] asks for on this system. Memory that
 /// other programs could read fails it, and
 /// the command stops before it reads a secret: every secret would be theirs. The rest is not a
 /// failure: the summary of a command warns of what stays open, and the command goes on, as it must
@@ -312,7 +324,14 @@ pub(crate) struct IsolationCheck;
 pub(crate) const MEMORY_OPEN: &str = "other programs could read the memory";
 
 impl IsolationCheck {
-    fn outcome(isolation: Isolation, inherited_closed: bool) -> ComponentOutcome {
+    /// `leads_session`: the process is the first program of its terminal's session, which keeps
+    /// the terminal, as giving it up would hang the session up; no shell reads it after that
+    /// program ends, so the terminal kept is no gap there.
+    fn outcome(
+        isolation: Isolation,
+        inherited_closed: bool,
+        leads_session: bool,
+    ) -> ComponentOutcome {
         if !isolation.no_memory_reading {
             return ComponentOutcome::Failed(MEMORY_OPEN.to_owned());
         }
@@ -330,7 +349,7 @@ impl IsolationCheck {
                 !cfg!(unix) || inherited_closed,
                 "files and connections it was started with stay open",
             ),
-            // What OPTIONS asks for on this system and did not get.
+            // What `options` asks for on this system and did not get.
             (
                 !cfg!(target_os = "linux") || isolation.file_locks_refused,
                 "file locks stay open",
@@ -342,6 +361,18 @@ impl IsolationCheck {
             (
                 !cfg!(target_os = "linux") || isolation.signals_to_self_only,
                 "signals to other programs stay open",
+            ),
+            (
+                !cfg!(any(target_os = "linux", windows))
+                    || isolation.memory_limited
+                    || memory_limit_mebibytes() == 0,
+                "memory is not limited",
+            ),
+            (
+                !cfg!(any(target_os = "linux", target_os = "macos"))
+                    || isolation.no_controlling_terminal
+                    || leads_session,
+                "code in the tool could type into the terminal",
             ),
             (
                 !cfg!(windows) || isolation.dynamic_code_refused,
@@ -373,7 +404,24 @@ impl ComponentCheck for IsolationCheck {
     }
 
     fn run(&mut self, _: Tier) -> ComponentOutcome {
-        Self::outcome(report(), INHERITED_CLOSED.load(Ordering::Relaxed))
+        Self::outcome(
+            report(),
+            INHERITED_CLOSED.load(Ordering::Relaxed),
+            leads_session(),
+        )
+    }
+}
+
+/// Whether this process leads its session, as the first program of a terminal does.
+fn leads_session() -> bool {
+    #[cfg(unix)]
+    {
+        // SAFETY: getsid and getpid take and return integers and touch no memory.
+        unsafe { libc::getsid(0) == libc::getpid() }
+    }
+    #[cfg(not(unix))]
+    {
+        false
     }
 }
 
@@ -410,19 +458,18 @@ pub(crate) fn lock_limit() -> Option<u64> {
 pub(crate) struct SwapArea {
     /// The device or file, as /proc/swaps names it.
     pub name: String,
-    /// False when it is surely unencrypted, true when MHFE cannot tell, as for a swap file on a
-    /// file system whose device it cannot see.
+    /// True where nothing can tell whether swap is encrypted, as when /proc/swaps cannot be read.
     pub unknown: bool,
 }
 
-/// How a secret command stands towards swap on a disk, as its summary says it.
+/// How a secret command stands towards swap, as its summary says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Swap {
     /// There is none.
     NotOnDisk,
     /// This process may use none, whatever swap the computer has.
     Forbidden,
-    /// It could not be forbidden, but what reaches the disk is encrypted.
+    /// It could not be forbidden, but what reaches swap is encrypted or stays in memory.
     Encrypted,
     /// The person chose to go on with swap that is not encrypted, or that nothing can tell of.
     Allowed,
@@ -455,20 +502,32 @@ const IN_SCOPE: &str = "MHFE_IN_NO_SWAP_SCOPE";
 
 /// Keeps a secret command's memory off the disk, on Linux, before it reads anything. Locking cannot
 /// do it: the limit on locked memory is far below Argon2's work area, and a stack or a heap is not
-/// locked. Where swap lies on a disk the program starts itself again in a scope without swap, as a
-/// page written before such a limit could still leave. Where that cannot be done, encrypted swap
-/// is accepted and any other is for the person to decide, which [`ask_about_swap`] asks after the
-/// checks at start.
+/// locked. Where there is swap the program starts itself again in a scope without swap, as a page
+/// written before such a limit could still leave. Where that cannot be done, swap that
+/// secret-protection-core finds encrypted or in memory is accepted, and any other is for the person
+/// to decide, which [`ask_about_swap`] asks after the checks at start.
 pub(crate) fn keep_off_swap() -> Result<(), Failure> {
     if cfg!(target_os = "linux") {
-        let root = Path::new("/");
-        let swap = if !swap_on_disk_under(root) {
+        let swap = if !any_swap() {
             Swap::NotOnDisk
-        } else if mhfe::engine::swap_forbidden() {
+        } else if secret_protection_core::swap_forbidden() {
             Swap::Forbidden
         } else {
             restart_without_swap();
-            let areas = unprotected_swap_under(root);
+            let areas = match secret_protection_core::unencrypted_swap() {
+                Ok(areas) => areas
+                    .iter()
+                    .map(|path| SwapArea {
+                        name: path.to_string_lossy().into_owned(),
+                        unknown: false,
+                    })
+                    .collect(),
+                Err(SwapError::Unsupported) => return Ok(()),
+                Err(_) => vec![SwapArea {
+                    name: "/proc/swaps".to_owned(),
+                    unknown: true,
+                }],
+            };
             if areas.is_empty() {
                 Swap::Encrypted
             } else {
@@ -481,6 +540,14 @@ pub(crate) fn keep_off_swap() -> Result<(), Failure> {
         let _ = SWAP.set(swap);
     }
     Ok(())
+}
+
+/// Whether any swap is in use, on a disk or in memory, as /proc/swaps lists it after its heading;
+/// a list that cannot be read counts as swap.
+fn any_swap() -> bool {
+    std::fs::read_to_string("/proc/swaps").map_or(true, |swaps| {
+        swaps.lines().skip(1).any(|line| !line.trim().is_empty())
+    })
 }
 
 /// Swap on a disk without encryption that [`keep_off_swap`] could not keep this process out of,
@@ -529,291 +596,9 @@ fn restart_without_swap() {
     }
 }
 
-/// The areas of /proc/swaps under `root`, each with its kind; `None` when it cannot be read.
-fn swap_lines(root: &Path) -> Option<Vec<(String, String)>> {
-    let swaps = fs::read_to_string(root.join("proc/swaps")).ok()?;
-    // "Filename Type Size Used Priority", one line per area after the heading; spaces in a name
-    // are written as \040.
-    Some(
-        swaps
-            .lines()
-            .skip(1)
-            .filter_map(|line| {
-                let mut fields = line.split_whitespace();
-                Some((
-                    fields.next()?.replace("\\040", " "),
-                    fields.next()?.to_owned(),
-                ))
-            })
-            .collect(),
-    )
-}
-
-/// Whether any swap can reach a disk, encrypted or not; an inventory that cannot be read counts.
-fn swap_on_disk_under(root: &Path) -> bool {
-    swap_lines(root).is_none_or(|areas| {
-        areas.iter().any(|(name, _)| {
-            let device = name.rsplit('/').next().unwrap_or_default();
-            !stays_in_memory(root, device)
-        })
-    })
-}
-
-/// The swap areas under `root` that are not encrypted by dm-crypt, or whose encryption cannot be
-/// told. An area in memory (zram) is safe.
-fn unprotected_swap_under(root: &Path) -> Vec<SwapArea> {
-    let Some(areas) = swap_lines(root) else {
-        return vec![SwapArea {
-            name: "/proc/swaps".to_owned(),
-            unknown: true,
-        }];
-    };
-    areas
-        .into_iter()
-        .filter_map(|(name, kind)| {
-            let device = match kind.as_str() {
-                "partition" => device_of_node(root, &name),
-                _ => device_of_file(root, &name),
-            };
-            match device {
-                Some(device) if encrypted(root, &device, 0) => None,
-                Some(_) => Some(SwapArea {
-                    name,
-                    unknown: false,
-                }),
-                None => Some(SwapArea {
-                    name,
-                    unknown: true,
-                }),
-            }
-        })
-        .collect()
-}
-
-/// Whether `device` is a zram device that writes back to no disk.
-fn stays_in_memory(root: &Path, device: &str) -> bool {
-    let folder = root.join("sys/block").join(device);
-    device.starts_with("zram")
-        && folder.is_dir()
-        && fs::read_to_string(folder.join("backing_dev"))
-            .map_or(true, |backing| backing.trim() == "none")
-}
-
-/// The kernel's name of the block device at a path such as /dev/sda2 or /dev/mapper/swap.
-fn device_of_node(root: &Path, node: &str) -> Option<String> {
-    let path = root.join(node.trim_start_matches('/'));
-    let resolved = fs::canonicalize(path).ok()?;
-    Some(resolved.file_name()?.to_string_lossy().into_owned())
-}
-
-/// The kernel's name of the block device that holds a swap file. /sys/dev/block is Linux's, and
-/// so is the type of the device number that libc::major and libc::minor take.
-fn device_of_file(root: &Path, file: &str) -> Option<String> {
-    #[cfg(target_os = "linux")]
-    {
-        use std::os::unix::fs::MetadataExt;
-        let device = fs::metadata(root.join(file.trim_start_matches('/')))
-            .ok()?
-            .dev();
-        let (major, minor) = (libc::major(device), libc::minor(device));
-        let link = root.join(format!("sys/dev/block/{major}:{minor}"));
-        let resolved = fs::canonicalize(link).ok()?;
-        Some(resolved.file_name()?.to_string_lossy().into_owned())
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = (root, file);
-        None
-    }
-}
-
-/// Deepest stack of devices followed: LUKS under LVM under RAID is three.
-const MAX_DEVICE_DEPTH: usize = 8;
-
-/// Whether a block device is encrypted with dm-crypt, directly or through the devices it is
-/// built on (LVM on LUKS), or lies in memory (zram).
-fn encrypted(root: &Path, device: &str, depth: usize) -> bool {
-    if stays_in_memory(root, device) {
-        return true;
-    }
-    let sysfs = root.join("sys/class/block").join(device);
-    // dm-crypt gives its devices a UUID starting with CRYPT-; dm-integrity uses it too, and
-    // encrypts nothing.
-    if let Ok(uuid) = fs::read_to_string(sysfs.join("dm/uuid")) {
-        if uuid.starts_with("CRYPT-") && !uuid.starts_with("CRYPT-INTEGRITY-") {
-            return true;
-        }
-    }
-    if depth >= MAX_DEVICE_DEPTH {
-        return false;
-    }
-    let below: Vec<PathBuf> = fs::read_dir(sysfs.join("slaves"))
-        .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default();
-    // A device built on others is encrypted only if all of them are.
-    !below.is_empty()
-        && below.iter().all(|path| {
-            path.file_name()
-                .is_some_and(|name| encrypted(root, &name.to_string_lossy(), depth + 1))
-        })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    /// A made-up /proc and /sys in a fresh temporary folder.
-    struct FakeSystem(PathBuf);
-
-    impl FakeSystem {
-        fn new(swaps: &str) -> Self {
-            static COUNT: AtomicUsize = AtomicUsize::new(0);
-            let root = std::env::temp_dir().join(format!(
-                "mhfe-swap-test-{}-{}",
-                std::process::id(),
-                COUNT.fetch_add(1, Ordering::SeqCst)
-            ));
-            // A new folder: one that another program made in its place is refused.
-            fs::create_dir(&root).unwrap();
-            fs::create_dir_all(root.join("proc")).unwrap();
-            fs::create_dir_all(root.join("dev/mapper")).unwrap();
-            fs::write(
-                root.join("proc/swaps"),
-                format!("Filename\tType\tSize\tUsed\tPriority\n{swaps}"),
-            )
-            .unwrap();
-            Self(root)
-        }
-
-        /// A zram device, with what it writes back to, where it says.
-        fn memory_device(&self, name: &str, backing: Option<&str>) {
-            self.device(name, None, &[]);
-            let folder = self.0.join("sys/block").join(name);
-            fs::create_dir_all(&folder).unwrap();
-            if let Some(backing) = backing {
-                fs::write(folder.join("backing_dev"), backing).unwrap();
-            }
-        }
-
-        /// A block device, with a dm UUID and the devices it is built on.
-        fn device(&self, name: &str, uuid: Option<&str>, below: &[&str]) {
-            let sysfs = self.0.join("sys/class/block").join(name);
-            fs::create_dir_all(sysfs.join("slaves")).unwrap();
-            if let Some(uuid) = uuid {
-                fs::create_dir_all(sysfs.join("dm")).unwrap();
-                fs::write(sysfs.join("dm/uuid"), uuid).unwrap();
-            }
-            for lower in below {
-                fs::create_dir_all(sysfs.join("slaves").join(lower)).unwrap();
-            }
-            fs::write(self.0.join("dev").join(name), "").unwrap();
-        }
-
-        fn unprotected(&self) -> Vec<SwapArea> {
-            unprotected_swap_under(&self.0)
-        }
-    }
-
-    impl Drop for FakeSystem {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
-    #[test]
-    fn a_plain_partition_is_unprotected() {
-        let system = FakeSystem::new("/dev/sda2 partition 1024 0 -2\n");
-        system.device("sda2", None, &[]);
-        assert_eq!(
-            system.unprotected(),
-            [SwapArea {
-                name: "/dev/sda2".into(),
-                unknown: false
-            }]
-        );
-    }
-
-    #[test]
-    fn dm_crypt_and_zram_are_protected() {
-        let system = FakeSystem::new(
-            "/dev/dm-0 partition 1024 0 -2\n/dev/dm-2 partition 1024 0 -3\n/dev/zram0 partition 1024 0 100\n",
-        );
-        system.device("dm-0", Some("CRYPT-PLAIN-swap"), &["sda3"]);
-        // LVM on LUKS: the logical volume is built on the encrypted device.
-        system.device("dm-1", Some("CRYPT-LUKS2-abc-root"), &["nvme0n1p2"]);
-        system.device("dm-2", Some("LVM-xyz"), &["dm-1"]);
-        system.memory_device("zram0", None);
-        assert_eq!(system.unprotected(), []);
-    }
-
-    #[test]
-    fn swap_in_memory_is_not_on_a_disk() {
-        let system = FakeSystem::new("/dev/zram0 partition 1024 0 -2\n");
-        system.memory_device("zram0", Some("none\n"));
-        assert!(!swap_on_disk_under(&system.0));
-        assert_eq!(system.unprotected(), []);
-        // Encrypted swap is on a disk all the same, and an empty list means no swap.
-        let system = FakeSystem::new("/dev/dm-0 partition 1024 0 -2\n");
-        system.device("dm-0", Some("CRYPT-PLAIN-swap"), &["sda3"]);
-        assert!(swap_on_disk_under(&system.0));
-        assert!(!swap_on_disk_under(&FakeSystem::new("").0));
-    }
-
-    #[test]
-    fn zram_that_writes_back_to_a_disk_is_unprotected() {
-        let system = FakeSystem::new("/dev/zram0 partition 1024 0 -2\n");
-        system.memory_device("zram0", Some("/dev/sda3\n"));
-        assert!(swap_on_disk_under(&system.0));
-        assert_eq!(system.unprotected().len(), 1);
-    }
-
-    #[test]
-    fn dm_integrity_encrypts_nothing() {
-        let system = FakeSystem::new("/dev/dm-0 partition 1024 0 -2\n");
-        system.device("dm-0", Some("CRYPT-INTEGRITY-swap"), &["sda3"]);
-        system.device("sda3", None, &[]);
-        assert_eq!(system.unprotected().len(), 1);
-    }
-
-    #[test]
-    fn an_unreadable_inventory_counts_as_swap_nothing_can_tell_of() {
-        let system = FakeSystem::new("");
-        fs::remove_file(system.0.join("proc/swaps")).unwrap();
-        assert!(swap_on_disk_under(&system.0));
-        assert_eq!(
-            system.unprotected(),
-            [SwapArea {
-                name: "/proc/swaps".to_owned(),
-                unknown: true,
-            }]
-        );
-    }
-
-    #[test]
-    fn lvm_without_encryption_is_unprotected() {
-        let system = FakeSystem::new("/dev/dm-3 partition 1024 0 -2\n");
-        system.device("dm-3", Some("LVM-xyz"), &["sdb1"]);
-        system.device("sdb1", None, &[]);
-        assert_eq!(system.unprotected().len(), 1);
-    }
-
-    #[test]
-    fn a_file_whose_device_cannot_be_seen_is_unknown() {
-        let system = FakeSystem::new("/swap\\040file file 1024 0 -2\n");
-        assert_eq!(
-            system.unprotected(),
-            [SwapArea {
-                name: "/swap file".into(),
-                unknown: true
-            }]
-        );
-    }
-
-    #[test]
-    fn no_swap_needs_no_warning() {
-        assert_eq!(FakeSystem::new("").unprotected(), []);
-    }
 
     /// Where core dumps can be turned off, a setting that reads back otherwise stops a command;
     /// Windows only says what its error reports hold.
@@ -859,13 +644,15 @@ mod tests {
     #[test]
     fn the_isolation_check_warns_of_what_stays_open() {
         let warning = |gaps: &str| ComponentOutcome::Warning(format!("weaker than needed: {gaps}"));
-        let outcome = |isolation| IsolationCheck::outcome(isolation, true);
+        let outcome = |isolation| IsolationCheck::outcome(isolation, true, false);
         let mut isolation = Isolation::default();
         isolation.no_file_changes = true;
         isolation.whole_process = true;
         isolation.file_locks_refused = true;
         isolation.sendmsg_refused = true;
         isolation.signals_to_self_only = true;
+        isolation.memory_limited = true;
+        isolation.no_controlling_terminal = true;
         isolation.dynamic_code_refused = true;
         isolation.microsoft_signed_only = true;
         // Memory that other programs could read stops the command, whatever else holds.
@@ -891,7 +678,7 @@ mod tests {
         );
         isolation.whole_process = true;
         assert_eq!(
-            IsolationCheck::outcome(isolation, false),
+            IsolationCheck::outcome(isolation, false, false),
             if cfg!(unix) {
                 warning("files and connections it was started with stay open")
             } else {
@@ -909,9 +696,25 @@ mod tests {
             ComponentOutcome::Passed
         };
         assert_eq!(outcome(isolation), expected);
+        isolation.file_locks_refused = true;
+        isolation.dynamic_code_refused = true;
+        // A terminal kept, as by the first program of a session, is named where it can be given up.
+        isolation.no_controlling_terminal = false;
+        let expected = if cfg!(any(target_os = "linux", target_os = "macos")) {
+            warning("code in the tool could type into the terminal")
+        } else {
+            ComponentOutcome::Passed
+        };
+        assert_eq!(outcome(isolation), expected);
+        // The first program of a session keeps its terminal, and no shell reads it after it ends.
+        assert_eq!(
+            IsolationCheck::outcome(isolation, true, true),
+            ComponentOutcome::Passed
+        );
+        isolation.no_controlling_terminal = true;
         isolation.no_memory_reading = false;
         assert_eq!(
-            IsolationCheck::outcome(isolation, false),
+            IsolationCheck::outcome(isolation, false, false),
             ComponentOutcome::Failed(MEMORY_OPEN.to_owned())
         );
     }
@@ -1013,7 +816,7 @@ mod tests {
         // Open as a descriptor from the starting program would be: a file nothing else opens, so
         // that a descriptor that later takes the same number is told apart. Only its number is
         // kept, owned by nothing, as the start closes it (AUD-051-ARC002).
-        let inherited = fs::File::open(std::env::current_exe().unwrap())
+        let inherited = std::fs::File::open(std::env::current_exe().unwrap())
             .unwrap()
             .into_raw_fd();
         let identity = |descriptor: libc::c_int| {

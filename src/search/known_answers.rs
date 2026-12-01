@@ -77,11 +77,9 @@ impl ContainerSearchCheck {
     fn candidates(case: &CandidatesCase) -> Result<(), String> {
         let search = ContainerSearch::new(&Self::typed(&[case.missing])).map_err(stopped)?;
         expect(search.count() == case.count, "leaves another number")?;
-        let words: Vec<String> = search
-            .candidates
-            .iter()
-            .map(|missing| {
-                let container = search.container(missing);
+        let words: Vec<String> = (0..search.count())
+            .map(|index| {
+                let container = search.container(search.candidate(index));
                 container
                     .split(' ')
                     .nth(case.missing - 1)

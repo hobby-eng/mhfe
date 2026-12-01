@@ -377,14 +377,25 @@ mod tests {
 
     /// The opener runs from a fixed path on macOS and Windows; Linux leaves xdg-open to the PATH,
     /// as distributions put it in different places.
-    /// The browser opener leads a session of its own, which has no controlling terminal.
+    /// The browser opener leads a session of its own, which has no controlling terminal. The fork
+    /// that starts it runs in a process of its own: a fork beside the other tests, whose Argon2
+    /// engines run on stacks that a child of fork does not get, would end its child at once, as
+    /// mhfe-core says. `mhfe serve` makes no engine.
     #[cfg(target_os = "linux")]
     #[test]
     fn the_browser_opener_runs_in_a_session_of_its_own() {
-        let mut command = Command::new("/bin/sh");
-        command.args(["-c", r#"[ "$(ps -o sid= -p $$ | tr -d ' ')" = "$$" ]"#]);
-        in_a_session_of_its_own(&mut command);
-        assert!(command.status().unwrap().success());
+        const CHILD: &str = "MHFE_TEST_SESSION_OF_ITS_OWN";
+        if std::env::var_os(CHILD).is_some() {
+            let mut command = Command::new("/bin/sh");
+            command.args(["-c", r#"[ "$(ps -o sid= -p $$ | tr -d ' ')" = "$$" ]"#]);
+            in_a_session_of_its_own(&mut command);
+            assert!(command.status().unwrap().success());
+            return;
+        }
+        crate::raw_io::child::passes(
+            "serve::tests::the_browser_opener_runs_in_a_session_of_its_own",
+            CHILD,
+        );
     }
 
     #[test]

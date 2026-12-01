@@ -386,15 +386,16 @@ mhfe test-benchmark --pim 1 --mem 1
 The menu and each command use arrow keys and Enter for choices; numbered answers can be selected
 directly. A private screen shows secret input and output where the terminal supports it. Enter or
 Escape closes a finished result screen after you have copied its words. It does not close a screen
-while the operation is still running.
+while the operation is still running. Keys typed before a prompt or list appears are dropped, so
+they cannot answer it.
 
-| Key or signal                 | Effect                                                    |
-| ----------------------------- | --------------------------------------------------------- |
-| Ctrl+C                        | Stop immediately, including inside a cipher round         |
-| Escape or q at a list         | Cancel the current command                                |
-| Ctrl+D at an empty prompt     | Cancel the current command                                |
-| SIGTERM or a closed terminal  | Stop as for Ctrl+C                                        |
-| Ctrl+\\ or Ctrl+Z during work | Stop as for Ctrl+C; at a prompt they are input characters |
+| Key or signal                | Effect                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| Ctrl+C                       | Stop immediately, including inside a cipher round                      |
+| Escape or q at a list        | Cancel the current command                                             |
+| Ctrl+D at an empty prompt    | Cancel the current command                                             |
+| SIGTERM or a closed terminal | Stop as for Ctrl+C                                                     |
+| Ctrl+\\ or Ctrl+Z            | Stop as for Ctrl+C; at a prompt for a secret they are input characters |
 
 Handled cancellation restores terminal settings and leaves the private screen. A standalone
 cancelled command exits with 130. From the menu, Escape, q or Ctrl+D returns to the menu; Ctrl+C

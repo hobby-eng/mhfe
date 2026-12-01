@@ -34,40 +34,6 @@ pub(super) fn available_bytes() -> Option<u64> {
     available_with(&membership, &mounts, read)
 }
 
-/// Whether the control group of this process, or one above it, may use no swap. Only cgroup v2
-/// says so in one file.
-pub(super) fn swap_forbidden() -> bool {
-    let membership = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    let mounts = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
-    swap_forbidden_with(&membership, &mounts, |path| {
-        std::fs::read_to_string(path).ok()
-    })
-}
-
-/// [`swap_forbidden`] for the given /proc files.
-fn swap_forbidden_with(
-    membership: &str,
-    mounts: &str,
-    read: impl Fn(&Path) -> Option<String>,
-) -> bool {
-    let Some((Version::V2, group_path)) = memory_group(membership) else {
-        return false;
-    };
-    memory_mount(mounts, Version::V2)
-        .and_then(|(mount_root, mount_point)| {
-            let directory = group_directory(&group_path, &mount_root, &mount_point)?;
-            Some(
-                directory
-                    .ancestors()
-                    .take_while(|group| group.starts_with(&mount_point))
-                    .any(|group| {
-                        read(&group.join("memory.swap.max")).is_some_and(|max| max.trim() == "0")
-                    }),
-            )
-        })
-        .unwrap_or(false)
-}
-
 /// [`available_bytes`] for the given /proc files, reading the control files through `read`.
 fn available_with(
     membership: &str,
@@ -282,24 +248,6 @@ mod tests {
         assert_eq!(available_with("0::/user.slice\n", V2_MOUNTS, read), None);
         assert_eq!(available_with("", V2_MOUNTS, files(&[])), None);
         assert_eq!(available_with("0::/\n", "", files(&[])), None);
-    }
-
-    #[test]
-    fn swap_is_forbidden_by_the_group_or_one_above_it() {
-        let mounts = "30 25 0:27 / /sys/fs/cgroup rw - cgroup2 cgroup2 rw\n";
-        let membership = "0::/user.slice/run.scope\n";
-        let read = files(&[(
-            "/sys/fs/cgroup/user.slice/memory.swap.max",
-            "0\n".to_owned(),
-        )]);
-        assert!(swap_forbidden_with(membership, mounts, read));
-        let read = files(&[(
-            "/sys/fs/cgroup/user.slice/run.scope/memory.swap.max",
-            "max\n".to_owned(),
-        )]);
-        assert!(!swap_forbidden_with(membership, mounts, read));
-        let v1 = "4:memory:/docker/abc\n0::/\n";
-        assert!(!swap_forbidden_with(v1, mounts, files(&[])));
     }
 
     #[test]
