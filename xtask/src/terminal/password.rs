@@ -41,8 +41,8 @@ const NO_WORD_HINT: &[u8] = b"No BIP39 word begins like this.";
 const CLEAR_BELOW: &[u8] = b"\x1b[J";
 /// The question of `mhfe decrypt` after each password, the note of its first answer with one
 /// password and with two, and the record of a password, at the start of its line of the summary.
-const ANOTHER_ASKED: &[u8] = b"Recover now, or add another password?";
-const ALL_SHOWN_WARNED: &[u8] = b"all their seed phrases are shown on one screen";
+const ANOTHER_ASKED: &[u8] = b"Decrypt now, or add another password?";
+const ALL_SHOWN_WARNED: &[u8] = b"decrypted with these passwords are shown on one screen";
 const ONE_TYPED: &[u8] = b"with the password typed";
 const TWO_TYPED: &[u8] = b"with the 2 passwords typed";
 const PASSWORD_RECORDED: &[u8] = b"\n  Password ";
@@ -207,7 +207,7 @@ fn one_password_without_a_private_screen() -> Result<(), Failure> {
         capped: true,
         ..Start::of(&["decrypt", "--pim", "0"])
     })?;
-    session.wait(b"original seed phrase: ")?;
+    session.wait(super::CONTAINER_ASKED)?;
     let start = session.output.len();
     session.answer(
         &join(&[container().as_bytes(), b"x", BACKSPACE, ENTER]),
@@ -365,7 +365,7 @@ fn expect_record(session: &Session, record: &[u8], word: &[u8]) -> Result<(), Fa
 /// character of the password. No hint is left on the main screen.
 fn words_are_hinted_as_they_are_typed() -> Result<(), Failure> {
     let mut session = Session::check()?;
-    session.wait(b"original seed phrase: ")?;
+    session.wait(super::CONTAINER_ASKED)?;
     session.answer(b"a", &[COUNT_HINT])?;
     session.answer(b"b", &[WORDS_HINT])?;
     session.answer(b"ou\t", &[b"about "])?;

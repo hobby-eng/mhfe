@@ -111,8 +111,9 @@ const HIGHLIGHT: &[u8] = "›".as_bytes();
 /// menu.
 const MENU_SHOWN: &[u8] = texts::MENU_SHOWN.as_bytes();
 const BACK_TO_MENU: &[u8] = texts::BACK_TO_MENU.as_bytes();
-/// The container prompt of every command.
-const CONTAINER_ASKED: &[u8] = b"original seed phrase: ";
+/// The container question of every command, on its private screen and without one: written,
+/// as the prompt is, once the keys are read.
+const CONTAINER_ASKED: &[u8] = b"as many as your original seed phrase";
 /// A synthetic password and a public passphrase: BIP39's test vectors'.
 const SECRET: &[u8] = texts::SECRET.as_bytes();
 const PUBLIC_PASSPHRASE: &[u8] = b"TREZOR";

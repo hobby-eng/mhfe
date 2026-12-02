@@ -140,6 +140,8 @@ fn report(marks: &[(&str, String)], paint: Paint) -> Vec<String> {
             paint(GREY, "·"),
             paint(BOLD, "Test this program")
         ),
+        // The link to the command's section, under the title of each of its screens.
+        format!("  {}", paint(GREY, SELF_TEST_LINK.trim_start())),
     ];
     for (label, mark) in marks {
         // A protection this system does not offer is said in grey, not as a pass.
@@ -500,7 +502,8 @@ fn damaged(
     let alarm: Vec<String> = ALARM
         .iter()
         .map(|line| (*line).to_owned())
-        .chain([SELF_TEST_LINK.to_owned(), String::new()])
+        // No link of its own: the title above links the self-test's section, one link a screen.
+        .chain([String::new()])
         .collect();
     let expected = [report(&failed, plain), alarm].concat();
     ensure(got == expected, || {

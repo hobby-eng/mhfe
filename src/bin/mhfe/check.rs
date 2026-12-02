@@ -22,7 +22,7 @@ use mhfe::{
 };
 
 use crate::choice::{self, Answer, Question};
-use crate::container_repair::RepairOption;
+use crate::container_repair::{self, RepairOption};
 use crate::exit::Finished as _;
 use crate::exit::{refused, Failure, NO_MATCH, SUCCESS};
 use crate::flow::Flow;
@@ -245,7 +245,7 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
     let flow = Flow::start(&input, Operation::Check.title());
     let work = settings::choose(options.settings, &mut input, Operation::Check)?;
 
-    let read = terminal::read_container(
+    let read = container_repair::read_container(
         &mut input,
         Operation::Check.title(),
         options.repair.card(Operation::Check, work),

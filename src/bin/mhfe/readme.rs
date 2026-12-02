@@ -34,6 +34,26 @@ pub(crate) const SELF_TEST: &str = section!("mhfe-self-test");
 /// Repair words for a container phrase: what they repair, and where to keep them.
 pub(crate) const REPAIR: &str = section!("mhfe-repair");
 
+/// The section of the command whose screens `title` heads; every one of them links it under the
+/// title. None for the menu and the fast mode.
+pub(crate) fn of_command(title: &str) -> Option<&'static str> {
+    use crate::settings::Operation;
+    let commands = [
+        (Operation::Encrypt.title(), ENCRYPT),
+        (Operation::Decrypt.title(), DECRYPT),
+        (Operation::Check.title(), CHECK),
+        (Operation::Rekey.title(), REKEY),
+        (Operation::Repair.title(), REPAIR),
+        (crate::container_repair::WORDS_TITLE, REPAIR),
+        (crate::diceware::TITLE, PASSWORD),
+        (crate::self_test::TITLE, SELF_TEST),
+    ];
+    commands
+        .into_iter()
+        .find(|(heading, _)| *heading == title)
+        .map(|(_, place)| place)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,6 +104,20 @@ mod tests {
                 "README.md has no heading for #{wanted}"
             );
         }
+    }
+
+    /// Each command's screens link its own section; the menu's link none.
+    #[test]
+    fn every_command_links_its_section() {
+        use crate::settings::Operation;
+        assert_eq!(of_command(Operation::Decrypt.title()), Some(DECRYPT));
+        assert_eq!(of_command(Operation::Rekey.title()), Some(REKEY));
+        assert_eq!(of_command(crate::diceware::TITLE), Some(PASSWORD));
+        assert_eq!(of_command(crate::self_test::TITLE), Some(SELF_TEST));
+        assert_eq!(
+            of_command("Memory-Hard Feistel Encryption for BIP39 Mnemonics"),
+            None
+        );
     }
 
     #[test]

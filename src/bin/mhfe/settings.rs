@@ -102,7 +102,7 @@ impl Operation {
     pub(crate) const fn title(self) -> &'static str {
         match self {
             Operation::Encrypt => "Encrypt a seed phrase",
-            Operation::Decrypt => "Recover a seed phrase",
+            Operation::Decrypt => "Decrypt a container",
             Operation::Check => "Rehearse a recovery",
             Operation::Rekey | Operation::RekeyNew => "Change the password",
             Operation::Repair => "Repair a container phrase",

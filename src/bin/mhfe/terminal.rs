@@ -14,12 +14,11 @@ use std::time::Instant;
 use anstream::{eprint, eprintln};
 use mhfe::memory::LockedText;
 use mhfe::word_hints::WordList;
-use mhfe::{ContainerFacts, MhfeError, ENCRYPTION_ROUNDS, ROUNDS};
-use mhfe_core::{Password, Suite};
+use mhfe::{MhfeError, ENCRYPTION_ROUNDS, ROUNDS};
+use mhfe_core::Password;
 
 use crate::check_word::{self, Reviewed};
 use crate::choice::{self, Answer, Question};
-use crate::container_repair::{self, CardAsked};
 use crate::exit::{self, Failure};
 use crate::flow::{self, Kind};
 use crate::hidden_input::{self, Content};
@@ -204,11 +203,13 @@ impl Input {
         }
     }
 
-    /// Reads public words of `list`, such as a container phrase, shown while typed. At a terminal
-    /// that carries out control sequences the words of the list are hinted below them, Tab
-    /// completes one and Ctrl+W deletes one; elsewhere as [`Input::visible`].
+    /// Reads public words of `list`, such as a container phrase, shown while typed, under
+    /// `heading`, the question and its hints. At a terminal that carries out control sequences the
+    /// words of the list are hinted below them, Tab completes one and Ctrl+W deletes one;
+    /// elsewhere as [`Input::visible`].
     pub(crate) fn visible_words(
         &mut self,
+        heading: &[String],
         prompt: &str,
         list: WordList,
     ) -> Result<LockedText, Failure> {
@@ -216,10 +217,14 @@ impl Input {
             && choice::can_run()
             && hidden_input::control_sequences();
         if !hinted {
+            for line in heading {
+                eprintln!("{line}");
+            }
             return self.visible(prompt);
         }
         loop {
-            match asked_again(hidden_input::read_line(prompt, true, Content::Words(list)))? {
+            let read = hidden_input::read_line_under(heading, prompt, true, Content::Words(list));
+            match asked_again(read)? {
                 Some(Some(line)) => return Ok(line),
                 // Ctrl+D on an empty line: the person closed the input.
                 Some(None) => exit_cancelled(),
@@ -571,6 +576,7 @@ pub(crate) fn print_phrase(phrase: &str, wallet: Wallet, input: &Input) -> io::R
         println!("{line}")?;
         scroll::keep(line);
     }
+    style::write_line("");
     style::write_line(&paint(MUTED, "On one line, for copying:"));
     println!("{phrase}")?;
     scroll::keep(phrase);
@@ -606,6 +612,7 @@ fn print_fingerprint(phrase: &str, wallet: Wallet) {
     };
     let fingerprint = mhfe::wallet::master_fingerprint_text(phrase, passphrase)
         .expect("every phrase shown is a valid BIP39 phrase, which has a fingerprint");
+    style::write_line("");
     style::write_line(&format!(
         "{} {}  {}",
         paint(MUTED, FINGERPRINT_LABEL),
@@ -677,7 +684,11 @@ impl PrivateScreen {
         let screen = Self::enter_if(input, true);
         if screen.active {
             style::title(title);
-            style::hint("Cleared when you are done; until then anyone who sees it can read it.");
+            eprintln!();
+            style::hint(
+                "Private screen: it is cleared when you are done. Until then, anyone who sees it \
+                 can read the secrets on it.",
+            );
         }
         screen
     }
@@ -910,81 +921,8 @@ fn write_control(sequence: &str) {
     let _ = choice::write_control(sequence);
 }
 
-/// The question for a container: 24 words, or 12 to 21 for a same-length container.
-pub(crate) const CONTAINER_PROMPT: &str =
-    "Container, 24 words or as long as the original seed phrase: ";
-
-/// Reads a container on a private screen headed `title`, as the phrase is read for an encryption:
-/// it is a valid seed phrase too, so it is shown as it is typed, taken at once when it is valid,
-/// and leaves no copy in the terminal's history. The summary records its length and its format,
-/// the suite identifier, which the specification asks to show.
-///
-/// Where `card` says so, words typed as `?`, or words that are not a container, are repaired with
-/// the container's repair words before it is read (`container_repair::review`).
-///
-/// A search for missing words asks for the container password; it comes back with the container,
-/// so that the command does not ask for it again. A container that `fits` refuses, such as one
-/// of another length than the one stated, is asked again as one that is not valid is.
-pub(crate) fn read_container(
-    input: &mut Input,
-    title: &str,
-    card: CardAsked,
-    fits: impl Fn(&ContainerFacts) -> Result<(), MhfeError>,
-) -> Result<ReadContainer, Failure> {
-    let screen = PrivateScreen::enter(input, title);
-    let (container, reviewed) = loop {
-        if screen.is_active() {
-            eprintln!();
-            // Where a word typed as ? can be repaired, the person is told so before typing.
-            if !matches!(card, CardAsked::Never) {
-                style::hint(container_repair::UNREADABLE_HINT);
-            }
-        }
-        let typed = input.visible_words(CONTAINER_PROMPT, WordList::Bip39)?;
-        let Some(reviewed) = container_repair::review(input, typed, card)? else {
-            continue;
-        };
-        let read = ContainerFacts::read(&reviewed.words)
-            .and_then(|container| fits(&container).map(|()| container));
-        if let Some(container) = input.accepted(read, TYPE_AGAIN)? {
-            break (container, reviewed);
-        }
-    };
-    drop(screen);
-    let words = container.word_count();
-    choice::record("Container", &format!("{words} words, valid"));
-    if let Some(repaired) = &reviewed.repaired {
-        choice::record("Repaired", repaired);
-    }
-    // A same-length container gives another valid phrase for a wrong password instead of an
-    // error; the result says so again where it matters.
-    let suite = container.suite();
-    let note = match suite {
-        Suite::TwentyFourWords => "",
-        // Suite 4.
-        _ => " (no built-in check)",
-    };
-    style::fact("Format", paint(MUTED, format!("{}{note}", suite.id())));
-    Ok(ReadContainer {
-        facts: container,
-        password: reviewed.password,
-        found_by: reviewed.found_by,
-        repaired: reviewed.repaired,
-    })
-}
-
-/// A container read, with what a search for its missing words brought: the password it asked for,
-/// so that the command does not ask again, and what it matched.
-pub(crate) struct ReadContainer {
-    pub facts: ContainerFacts,
-    pub password: Option<Password>,
-    pub found_by: Option<String>,
-    /// What was repaired, by the repair words or a search, as the summary records it.
-    pub repaired: Option<String>,
-}
-
 /// Shows a progress bar for each stage of an operation: "Encrypting" and "Checking" for an
-/// encryption, "Recovering" otherwise. Each stage has its own bar of 12 rounds, the time left for
+/// encryption, "Decrypting" otherwise. Each stage has its own bar of 12 rounds, the time left for
 /// it and, at its end, the time it took. At a terminal the bar is redrawn on one line; otherwise
 /// a line is written per round.
 pub(crate) struct Progress {
@@ -995,7 +933,7 @@ pub(crate) struct Progress {
     widest: usize,
     /// The stage on screen; empty once it has been finished.
     stage: &'static str,
-    /// The name of a 12-round operation: "Recovering", or "Searching" for a search.
+    /// The name of a 12-round operation: "Decrypting", or "Searching" for a search.
     single: &'static str,
 }
 
@@ -1018,7 +956,7 @@ impl Progress {
             same_line: io::stderr().is_terminal(),
             widest: 0,
             stage: "",
-            single: "Recovering",
+            single: "Decrypting",
         }
     }
 
@@ -1071,12 +1009,13 @@ impl Progress {
             "done in {}",
             duration(self.stage_started.elapsed().as_secs())
         );
-        let line = self.draw(ROUNDS, &note);
+        self.draw(ROUNDS, &note);
         if self.same_line {
             eprintln!();
         }
-        // The finished stage belongs to the summary of a command shown one step at a time.
-        flow::keep(Kind::Result, &[line]);
+        // The summary of a command shown one step at a time keeps the time the stage took, as a
+        // fact beside the others; the bar was for the wait.
+        flow::keep(Kind::Fact, &[style::fact_line(self.stage, &note)]);
         self.stage = "";
         self.widest = 0;
     }

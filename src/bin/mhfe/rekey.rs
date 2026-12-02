@@ -19,7 +19,7 @@ use mhfe_core::{Password, WorkFactor};
 
 use crate::check::{self, WalletReference};
 use crate::choice::{self, Answer, Question};
-use crate::container_repair::{RepairOption, RepairWordsOption};
+use crate::container_repair::{self, RepairOption, RepairWordsOption};
 use crate::encrypt;
 use crate::exit::Finished as _;
 use crate::exit::{Failure, SUCCESS};
@@ -166,7 +166,7 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
     // question to answer.
     style::warn(&keep_until_funds_moved(old_work), "");
 
-    let read = terminal::read_container(
+    let read = container_repair::read_container(
         &mut input,
         Operation::Rekey.title(),
         options.repair.card(Operation::Rekey, old_work),
@@ -244,7 +244,7 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
         }
     };
     choice::record(
-        "Recovered",
+        "Decrypted",
         &format!("{} words, {confirmed}{source_check}", phrase.words()),
     );
     // The owner said yes, explicitly: only now may the library seal the phrase.
@@ -300,6 +300,8 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
         )
     })?;
     flow.finish();
+    // Apart from the check's verdict above them.
+    eprintln!();
     style::fact("Format", paint(MUTED, new.suite().id()));
     style::fact_wrapped(
         "Keep",
@@ -325,7 +327,6 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
             ),
         },
     );
-    style::more(readme::REKEY);
     Ok(SUCCESS)
 }
 
@@ -548,7 +549,7 @@ fn owner_confirms(input: &mut Input, phrase: &str) -> Result<(), Failure> {
         style::title(Operation::Rekey.title());
     }
     eprintln!();
-    eprintln!("{}", paint(HEADING, "Recovered seed phrase"));
+    eprintln!("{}", paint(HEADING, "Decrypted seed phrase"));
     terminal::print_phrase(phrase, Wallet::NoPassphrase, input)?;
     let question = Question {
         text: "Does it match your written record, word for word?",

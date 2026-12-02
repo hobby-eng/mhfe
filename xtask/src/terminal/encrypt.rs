@@ -16,9 +16,9 @@ use super::{
 };
 use crate::Failure;
 
-/// What the lists of `mhfe encrypt` show: the link of the settings question, the explanation
-/// behind ?, and the records of the answers.
-const SETTINGS_ASKED: &[u8] = b"#settings-pim-and-memory-level";
+/// What the lists of `mhfe encrypt` show: the settings question, the explanation behind ?, and the
+/// records of the answers.
+const SETTINGS_ASKED: &[u8] = super::SETTINGS_QUESTION;
 const EXPLAINED: &[u8] = b"8-character code";
 const OWN_SETTINGS: &[u8] = "PIM 1 · memory level 0".as_bytes();
 const PHRASE_RECORDED: &[u8] = b"Phrase     12 words, valid";
@@ -49,7 +49,7 @@ pub(super) fn run() -> Result<(), Failure> {
 /// length, the container's and the repair choice, in the order they were asked, and nothing else.
 fn encrypt_asks_in_lists_up_to_the_password() -> Result<(), Failure> {
     let mut session = Session::of(&["encrypt"])?;
-    // Nothing typed yet: this waits for the whole first question, its link and its list.
+    // Nothing typed yet: this waits for the whole first question and its list.
     session.answer(b"", &[SETTINGS_ASKED, LIST_SHOWN])?;
     session.answer(b"2", &[b"PIM: "])?;
     session.answer(b"x\r", &[b"whole number", b"PIM: "])?;

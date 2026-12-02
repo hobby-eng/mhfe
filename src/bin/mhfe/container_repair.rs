@@ -13,9 +13,9 @@ use mhfe::repair::{self, ContainerReading};
 use mhfe::search::DECOY_SCAN_GAP;
 use mhfe::wallet::SearchLimits;
 use mhfe::word_hints::WordList;
-use mhfe::ContainerFacts;
+use mhfe::{ContainerFacts, MhfeError};
 use mhfe_core::repair::{Card, Repaired};
-use mhfe_core::{Password, WorkFactor};
+use mhfe_core::{Password, Suite, WorkFactor};
 
 use crate::choice::{self, Answer, Question};
 use crate::container_search;
@@ -348,8 +348,97 @@ fn wants_repair(input: &mut Input) -> Result<bool, Failure> {
 }
 
 /// Said where a container phrase is typed that its repair words, or a search, can repair.
-pub(crate) const UNREADABLE_HINT: &str =
-    "Type ? for a word you cannot read; four letters of a word are enough.";
+pub(crate) const UNREADABLE_HINT: &str = "Type ? for a word you cannot read.";
+
+/// The question for a container where no private screen shows it: 24 words, or 12 to 21 for a
+/// same-length container.
+pub(crate) const CONTAINER_PROMPT: &str =
+    "Container, 24 words or as many as your original seed phrase: ";
+
+/// The question for a container on its private screen: in bold what to type, in grey under it how,
+/// then a blank line before the line it is typed on. Where a word typed as ? can be repaired, the
+/// person is told so before typing.
+fn container_question(card: CardAsked) -> Vec<String> {
+    let mut hints = vec![
+        "24 words, or as many as your original seed phrase.",
+        "The first four letters of each word are enough.",
+    ];
+    if !matches!(card, CardAsked::Never) {
+        hints.push(UNREADABLE_HINT);
+    }
+    let mut lines = vec![paint(STRONG, "Type the container phrase")];
+    lines.extend(hints.iter().map(|hint| format!("  {}", paint(MUTED, hint))));
+    lines.push(String::new());
+    lines
+}
+
+/// Reads a container on a private screen headed `title`, as the phrase is read for an encryption:
+/// it is a valid seed phrase too, so it is shown as it is typed, taken at once when it is valid,
+/// and leaves no copy in the terminal's history. The summary records its length and its format,
+/// the suite identifier, which the specification asks to show.
+///
+/// Where `card` says so, words typed as `?`, or words that are not a container, are repaired with
+/// the container's repair words before it is read ([`review`]).
+///
+/// A search for missing words asks for the container password; it comes back with the container,
+/// so that the command does not ask for it again. A container that `fits` refuses, such as one
+/// of another length than the one stated, is asked again as one that is not valid is.
+pub(crate) fn read_container(
+    input: &mut Input,
+    title: &str,
+    card: CardAsked,
+    fits: impl Fn(&ContainerFacts) -> Result<(), MhfeError>,
+) -> Result<ReadContainer, Failure> {
+    let screen = PrivateScreen::enter(input, title);
+    let (container, reviewed) = loop {
+        let (question, prompt) = if screen.is_active() {
+            eprintln!();
+            (container_question(card), style::TYPING_MARK)
+        } else {
+            (Vec::new(), CONTAINER_PROMPT)
+        };
+        let typed = input.visible_words(&question, prompt, WordList::Bip39)?;
+        let Some(reviewed) = review(input, typed, card)? else {
+            continue;
+        };
+        let read = ContainerFacts::read(&reviewed.words)
+            .and_then(|container| fits(&container).map(|()| container));
+        if let Some(container) = input.accepted(read, terminal::TYPE_AGAIN)? {
+            break (container, reviewed);
+        }
+    };
+    drop(screen);
+    let words = container.word_count();
+    choice::record("Container", &format!("{words} words, valid"));
+    if let Some(repaired) = &reviewed.repaired {
+        choice::record("Repaired", repaired);
+    }
+    // A same-length container gives another valid phrase for a wrong password instead of an
+    // error; the result says so again where it matters.
+    let suite = container.suite();
+    let note = match suite {
+        Suite::TwentyFourWords => "",
+        // Suite 4.
+        _ => " (no built-in check)",
+    };
+    style::fact("Format", paint(MUTED, format!("{}{note}", suite.id())));
+    Ok(ReadContainer {
+        facts: container,
+        password: reviewed.password,
+        found_by: reviewed.found_by,
+        repaired: reviewed.repaired,
+    })
+}
+
+/// A container read, with what a search for its missing words brought: the password it asked for,
+/// so that the command does not ask again, and what it matched.
+pub(crate) struct ReadContainer {
+    pub facts: ContainerFacts,
+    pub password: Option<Password>,
+    pub found_by: Option<String>,
+    /// What was repaired, by the repair words or a search, as the summary records it.
+    pub repaired: Option<String>,
+}
 
 /// What the person is told where the repair words are asked for.
 const CARD_HINT: &str =
@@ -380,7 +469,7 @@ fn repair_with_card(
         });
     }
     let repaired = loop {
-        let card = input.visible_words("Repair words: ", WordList::Bip39)?;
+        let card = input.visible_words(&[], "Repair words: ", WordList::Bip39)?;
         if card.trim().is_empty() && input.can_ask_again() {
             return if marked {
                 container_search::search_missing(input, written, search)
@@ -491,10 +580,9 @@ pub(crate) fn run_repair(options: RepairOptions) -> Result<i32, Failure> {
         work: SearchWork::Ask(options.settings),
         scan_gap: options.scan_gap.gap,
     };
-    let read =
-        terminal::read_container(&mut input, REPAIR_TITLE, CardAsked::Always(search), |_| {
-            Ok(())
-        })?;
+    let read = read_container(&mut input, REPAIR_TITLE, CardAsked::Always(search), |_| {
+        Ok(())
+    })?;
     if read.repaired.is_none() {
         // The card agreed with the container phrase, which the repair has said already.
         flow.finish();
@@ -527,7 +615,6 @@ pub(crate) fn run_repair(options: RepairOptions) -> Result<i32, Failure> {
             paint(ACCENT, "mhfe check")
         ),
     );
-    style::more(readme::REPAIR);
     Ok(SUCCESS)
 }
 
@@ -539,7 +626,7 @@ pub(crate) fn run_words(options: WordsOptions) -> Result<i32, Failure> {
     let flow = Flow::start(&input, WORDS_TITLE);
     style::title(WORDS_TITLE);
     settings::warn_of_isolation_gaps();
-    let read = terminal::read_container(&mut input, WORDS_TITLE, CardAsked::Never, |_| Ok(()))?;
+    let read = read_container(&mut input, WORDS_TITLE, CardAsked::Never, |_| Ok(()))?;
     let container = read.facts;
     let count = match options.count {
         Some(count) => count,
@@ -561,7 +648,6 @@ pub(crate) fn run_words(options: WordsOptions) -> Result<i32, Failure> {
         "Keep",
         "the repair words on a card, apart from the container phrase",
     );
-    style::more(readme::REPAIR);
     Ok(SUCCESS)
 }
 

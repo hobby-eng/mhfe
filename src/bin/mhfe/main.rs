@@ -137,10 +137,10 @@ fn main_help() -> String {
                 "mhfe encrypt --pim 1 --mem 1",
                 "Encrypt with twice the passes and 3 GiB",
             ),
-            ("mhfe decrypt", "Recover the phrase from a container"),
+            ("mhfe decrypt", "Decrypt a container"),
             (
                 "mhfe decrypt --pim 1 --mem 1",
-                "Recover a container made with those settings",
+                "Decrypt a container made with those settings",
             ),
             (
                 "mhfe check",

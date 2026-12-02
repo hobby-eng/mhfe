@@ -32,6 +32,11 @@ const BUFFER_BYTES: usize = 16 * 1024;
 pub(crate) fn keep(line: &str) {
     let held = KEPT.with_borrow_mut(|kept| {
         let buffers = kept.as_mut()?;
+        // The screen writes a blank line under its title itself; a blank first line would double
+        // it.
+        if line.is_empty() && buffers.iter().all(ClosedSecret::is_empty) {
+            return None;
+        }
         let needed = line.len() + 1;
         let full = buffers
             .last()

@@ -8,6 +8,7 @@
 use std::convert::Infallible;
 use std::fmt::{Display, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anstream::{eprint, eprintln};
 use anstyle::{AnsiColor, Style};
@@ -16,6 +17,7 @@ use mhfe::memory::LockedText;
 use crate::exit::capitalize;
 use crate::flow::{self, Kind};
 use crate::hidden_input;
+use crate::readme;
 use crate::scroll;
 use crate::typed_line;
 
@@ -68,7 +70,8 @@ pub(crate) fn title(what: &str) -> usize {
     write_title(what)
 }
 
-/// Writes the title line at once, after a blank line; returns the rows they took.
+/// Writes the title line at once, after a blank line, and under it the link to the README section
+/// of the command it heads; returns the rows they took.
 pub(crate) fn write_title(what: &str) -> usize {
     let line = format!(
         "{} {} {}",
@@ -78,7 +81,25 @@ pub(crate) fn write_title(what: &str) -> usize {
     );
     eprintln!();
     eprintln!("{line}");
-    1 + rows(&line)
+    let mut taken = 1 + rows(&line);
+    let place = readme::of_command(what);
+    TITLE_LINKED.store(place.is_some(), Ordering::SeqCst);
+    if let Some(place) = place {
+        let link = more_line(place);
+        eprintln!("{link}");
+        taken += rows(&link);
+    }
+    taken
+}
+
+/// Whether the last title written links its command's section. A screen shows one link at most,
+/// so that one stands alone: the links of the questions and warnings under it are left out, and
+/// the command's section leads on to them.
+static TITLE_LINKED: AtomicBool = AtomicBool::new(false);
+
+/// Whether a question or a warning may show its own link (see [`TITLE_LINKED`]).
+pub(crate) fn own_links_shown() -> bool {
+    !TITLE_LINKED.load(Ordering::SeqCst)
 }
 
 /// How many rows of the terminal on standard error `line` takes, written on a line of its own: a
@@ -115,7 +136,7 @@ pub(crate) fn fact_before_work(label: &str, value: impl Display) {
     }
 }
 
-fn fact_line(label: &str, value: impl Display) -> String {
+pub(crate) fn fact_line(label: &str, value: impl Display) -> String {
     format!(
         "  {} {value}",
         paint(MUTED, format!("{label:<FACT_LABEL_WIDTH$}"))
@@ -210,8 +231,12 @@ pub(crate) fn hint(text: &str) -> usize {
 
 /// A grey line that links to the README section explaining what a screen only names; returns
 /// the lines it took on the screen. In a command shown one step at a time it goes with the
-/// summary line or warning before it.
+/// summary line or warning before it. Under a title that links its command's section, nothing:
+/// one link a screen.
 pub(crate) fn more(place: &str) -> usize {
+    if !own_links_shown() {
+        return 0;
+    }
     let line = more_line(place);
     if !flow::keep_link(line.clone()) {
         return 0;
@@ -455,8 +480,17 @@ fn visible_chars(text: &str) -> impl Iterator<Item = char> + '_ {
     })
 }
 
-/// Writes a question: its words in bold, a closing note such as "(hidden):" or "[1]:" in grey.
+/// The line an answer is typed on under its question: a mark in cyan, as the answer chosen in a
+/// list is marked.
+pub(crate) const TYPING_MARK: &str = "› ";
+
+/// Writes a question: its words in bold, a closing note such as "(hidden):" or "[1]:" in grey; or
+/// the [`TYPING_MARK`] of a question written above it.
 pub(crate) fn prompt(text: &str) {
+    if text == TYPING_MARK {
+        eprint!("{} ", paint(ACCENT, "›"));
+        return;
+    }
     let (question, note) = text.split_at(note_start(text));
     eprint!("{}{}", paint(STRONG, question), paint(MUTED, note));
 }

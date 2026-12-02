@@ -43,7 +43,10 @@ const NO_COIN: &str = "The address cannot be used for the check: its checksum or
 /// The first receiving address of BIP84's test vectors with its last character changed.
 const DAMAGED_ADDRESS: &[u8] = b"bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyv";
 /// The title of `mhfe encrypt`'s first step, and of the menu.
-const ENCRYPT_TITLE: &[u8] = "MHFE · Encrypt a seed phrase".as_bytes();
+/// The title of `mhfe encrypt`'s screens, with the link to its section under it.
+const ENCRYPT_TITLE: &[u8] =
+    "MHFE · Encrypt a seed phrase\r\n  More: https://github.com/hobby-eng/mhfe#mhfe-encrypt"
+        .as_bytes();
 const MENU_TITLE: &[u8] = "MHFE · Memory-Hard Feistel Encryption for BIP39 Mnemonics".as_bytes();
 /// Seconds after its start when a command is in its checks at start: its handlers are set within
 /// milliseconds, and the checks end after a quarter of a second in a release build, later in a

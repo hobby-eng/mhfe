@@ -133,7 +133,7 @@ impl Session {
     }
 
     fn at_password_prompt(&mut self, container: &str) -> Result<(), Failure> {
-        self.wait("original seed phrase: ")?;
+        self.wait("as many as your original seed phrase")?;
         // The container is read on a step of its own and taken at once.
         self.type_keys(&format!("{container}\r"))?;
         self.wait("Container password: ")

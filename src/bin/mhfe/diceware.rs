@@ -241,7 +241,7 @@ fn start(input: &Input, recipe: &PasswordRecipe) -> Flow {
 }
 
 /// The title of `mhfe password`.
-const TITLE: &str = "Make a password";
+pub(crate) const TITLE: &str = "Make a password";
 
 /// Shows a new password with how strong it is and `notes` about it. At a terminal it is set apart
 /// and in bold for writing down, on a step of its own that is cleared when the person is done; a

@@ -2,9 +2,9 @@
 //! (src/cli/terminal-choice.ts there), so that a screen of questions never runs together:
 //!
 //! - a blank line, then the question in bold;
-//! - its explanation, if any: short lines written by hand, indented two spaces, in the normal
-//!   colour, with a blank line between two topics, and where to read more last, in grey under
-//!   "More:";
+//! - its explanation, if any: short lines written by hand, indented two spaces, in grey as every
+//!   hint, with a blank line between two topics, and where to read more last, under "More:",
+//!   unless the screen links its command's section under the title already;
 //! - a blank line, one line per answer as "› 1  Label  grey note", a blank line and the grey key
 //!   hint.
 //!
@@ -268,7 +268,7 @@ fn draw(
 }
 
 /// Draws a blank line, the question in bold and its explanation, and returns how many lines they
-/// took. A list or a prompt follows; after an explanation, a blank line separates it.
+/// took. A list or a prompt follows, after a blank line.
 pub(crate) fn draw_question(question: &Question) -> usize {
     draw_question_rows(question).rows()
 }
@@ -282,20 +282,21 @@ fn draw_question_rows(question: &Question) -> DrawnRows {
         if line.is_empty() {
             lines.line("");
         } else {
-            let line = format!("{TEXT_INDENT}{line}");
+            let line = format!("{TEXT_INDENT}{}", paint(MUTED, line));
             lines.line(&line);
         }
     }
-    if let Some(place) = question.more {
+    // One link a screen: under a command's title, the title's.
+    let more = question.more.filter(|_| style::own_links_shown());
+    if let Some(place) = more {
         // Without an explanation the link follows the question directly, as part of it.
         if !question.explanation.is_empty() {
             lines.line("");
         }
         lines.line(&style::more_line(place));
     }
-    if !question.explanation.is_empty() || question.more.is_some() {
-        lines.line("");
-    }
+    // The answers or the prompt come after a blank line.
+    lines.line("");
     lines
 }
 

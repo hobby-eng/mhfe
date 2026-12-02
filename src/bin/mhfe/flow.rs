@@ -233,9 +233,12 @@ fn keep_lines(kind: Kind, lines: &[String], shown: Shown) -> bool {
         state.shown = Shown::Now;
         return false;
     }
-    // A success and the facts after it read as one group, as at the end of an encryption.
-    let joins =
-        state.last == Some(kind) || (state.last == Some(Kind::Result) && kind == Kind::Fact);
+    // The facts and the records of the answers are one table, as a success and the facts after
+    // it are one group, as at the end of an encryption.
+    let table = |kind: Kind| matches!(kind, Kind::Fact | Kind::Record);
+    let joins = state.last == Some(kind)
+        || state.last.is_some_and(table) && table(kind)
+        || (state.last == Some(Kind::Result) && kind == Kind::Fact);
     if state.last.is_some() && !joins {
         state.summary.push(String::new());
     }
@@ -264,6 +267,9 @@ pub(crate) fn end_at_exit() {
 
 fn write_summary(state: &State) {
     style::write_title(&state.title);
+    if !state.summary.is_empty() {
+        eprintln!();
+    }
     for line in &state.summary {
         eprintln!("{line}");
     }

@@ -160,6 +160,8 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
     )?;
     drop(original);
     flow.finish();
+    // Apart from the check's verdict above them.
+    eprintln!();
     // The format of the container, which the specification asks to show after creating it.
     style::fact("Format", paint(MUTED, new.suite().id()));
     // Nothing asks whether the wallet has a BIP39 passphrase: in a tool that encrypts a phrase the
@@ -176,7 +178,6 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
             paint(ACCENT, "mhfe check")
         ),
     );
-    style::more(readme::ENCRYPT);
     Ok(SUCCESS)
 }
 
@@ -310,8 +311,8 @@ fn choose_suite(
     length_choice::choose(original)
 }
 
-/// What the owner must keep, as the summary line says it: the library's [`Keep`] list. Why each
-/// item matters is in the README.
+/// What the owner must keep, one item a line under the summary's label: the library's [`Keep`]
+/// list. Why each item matters is in the README.
 pub(crate) fn what_to_keep(keep: &Keep) -> String {
     let items: Vec<String> = keep
         .items()
@@ -321,13 +322,13 @@ pub(crate) fn what_to_keep(keep: &Keep) -> String {
             KeepItem::Password => "the password".to_owned(),
             KeepItem::Passphrase => "the BIP39 passphrase".to_owned(),
             KeepItem::PassphraseIfAny => "any BIP39 passphrase of the wallet".to_owned(),
-            KeepItem::RepairWords => "the repair words apart from the container phrase".to_owned(),
+            KeepItem::RepairWords => "the repair words, apart from the container phrase".to_owned(),
             KeepItem::Pim(pim) => format!("PIM {pim}"),
             KeepItem::MemoryLevel(level) => format!("memory level {level}"),
             KeepItem::WordCount(words) => format!("the word count, {words}"),
         })
         .collect();
-    style::and_list(&items)
+    items.join("\n")
 }
 
 /// Says whether the container shown turned back into the phrase. A container written down before
@@ -559,7 +560,7 @@ mod tests {
                 false,
                 None
             )),
-            "the 24 words and the password"
+            "the 24 words\nthe password"
         );
         assert_eq!(
             what_to_keep(&Keep::new(
@@ -569,7 +570,7 @@ mod tests {
                 false,
                 None
             )),
-            "the 15 words and the password"
+            "the 15 words\nthe password"
         );
     }
 
@@ -583,7 +584,7 @@ mod tests {
                 true,
                 None
             )),
-            "the 24 words, the password, the BIP39 passphrase and the repair words apart from the \
+            "the 24 words\nthe password\nthe BIP39 passphrase\nthe repair words, apart from the \
              container phrase"
         );
     }
@@ -603,17 +604,16 @@ mod tests {
         };
         assert_eq!(
             unknown(defaults(), false),
-            "the 24 words, the password and any BIP39 passphrase of the wallet"
+            "the 24 words\nthe password\nany BIP39 passphrase of the wallet"
         );
         assert_eq!(
             unknown(defaults(), true),
-            "the 24 words, the password, any BIP39 passphrase of the wallet and the repair words \
+            "the 24 words\nthe password\nany BIP39 passphrase of the wallet\nthe repair words, \
              apart from the container phrase"
         );
         assert_eq!(
             unknown(WorkFactor::new(3, 1).unwrap(), false),
-            "the 24 words, the password, any BIP39 passphrase of the wallet, PIM 3 and memory \
-             level 1"
+            "the 24 words\nthe password\nany BIP39 passphrase of the wallet\nPIM 3\nmemory level 1"
         );
     }
 
@@ -647,7 +647,7 @@ mod tests {
                 false,
                 Some(15)
             )),
-            "the 24 words, the password and the word count, 15"
+            "the 24 words\nthe password\nthe word count, 15"
         );
     }
 
@@ -661,7 +661,7 @@ mod tests {
                 false,
                 None
             )),
-            "the 24 words, the password, PIM 3 and memory level 1"
+            "the 24 words\nthe password\nPIM 3\nmemory level 1"
         );
         assert_eq!(
             what_to_keep(&Keep::new(
@@ -671,7 +671,7 @@ mod tests {
                 false,
                 Some(24)
             )),
-            "the 24 words, the password, PIM 1 and the word count, 24"
+            "the 24 words\nthe password\nPIM 1\nthe word count, 24"
         );
     }
 }

@@ -35,6 +35,8 @@ const CONFIRMATION_ASKED: &[u8] = b"How should the recovered seed phrase be conf
 const ADDRESS_ASKED: &[u8] = b"Receiving address: ";
 const FINGERPRINT_ASKED: &[u8] = b"Master key fingerprint, eight hex digits: ";
 const REKEY_TITLE: &[u8] = "MHFE · Change the password".as_bytes();
+/// The link to the section of `mhfe rekey` under the title of each of its screens.
+const REKEY_LINK: &[u8] = b"More: https://github.com/hobby-eng/mhfe#mhfe-rekey";
 /// A reference of the wallet: the first receiving address of BIP84's test vectors, a public one,
 /// and the master key fingerprint of the public zero-12 phrase. Argon2 never runs here, so
 /// neither is ever compared with a recovered phrase.
@@ -97,17 +99,14 @@ fn warns_about_other_wallets() -> Result<(), Failure> {
 }
 
 /// The question about the wallet's passphrase as a terminal shows it: the reason it is asked,
-/// indented, then after a blank line the link to the README section of `mhfe rekey`.
+/// indented, then a blank line. Its own link is left out: the title links the README section of
+/// `mhfe rekey` already, and a screen shows one link.
 fn passphrase_question() -> Vec<u8> {
     let why: String = PASSPHRASE_WHY
         .iter()
         .map(|line| format!("\r\n  {line}"))
         .collect();
-    join(&[
-        PASSPHRASE_ASKED,
-        why.as_bytes(),
-        b"\r\n\r\n  More: https://github.com/hobby-eng/mhfe#mhfe-rekey",
-    ])
+    join(&[PASSPHRASE_ASKED, why.as_bytes(), b"\r\n\r\n"])
 }
 
 /// The question about the passphrase, just shown as a list, has no answer marked and a hint that
@@ -161,7 +160,7 @@ fn rekey_at_old_password(words: &str, capped: bool) -> Result<Session, Failure> 
 fn asked_next(label: &str, session: &Session, since: usize, typed: &[u8]) -> Result<(), Failure> {
     let question = find(&session.output, PASSPHRASE_ASKED, since).unwrap_or(session.output.len());
     let mut between = without_controls(&without_hints(&session.output[since..question]));
-    for part in [typed, REKEY_TITLE] {
+    for part in [typed, REKEY_TITLE, REKEY_LINK] {
         if !part.is_empty() {
             while let Some(at) = find(&between, part, 0) {
                 between.drain(at..at + part.len());

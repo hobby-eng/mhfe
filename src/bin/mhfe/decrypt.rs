@@ -12,7 +12,7 @@ use mhfe_core::{Argon2Engine, Mhfe, NativeArgon2, Password, WorkFactor};
 
 use crate::check;
 use crate::choice::{Answer, Question};
-use crate::container_repair::RepairOption;
+use crate::container_repair::{self, RepairOption};
 use crate::exit::Finished as _;
 use crate::exit::{Failure, NOT_ENOUGH_RESOURCES, SUCCESS};
 use crate::flow::{self, Flow};
@@ -80,19 +80,19 @@ fn stdin_help() -> String {
 }
 
 /// What the command does, in its help, in the list of commands and in the start menu.
-pub(crate) const SUMMARY: &str = "Recover one or more seed phrases from a container";
+pub(crate) const SUMMARY: &str = "Decrypt a container back into the seed phrase";
 
 /// The top of `mhfe decrypt --help`.
 pub(crate) fn about() -> String {
     style::command_about(&[
         SUMMARY,
-        "Runs 12 rounds, one to two minutes at the default settings, and shows the recovered seed \
+        "Runs 12 rounds, one to two minutes at the default settings, and shows the decrypted seed \
          phrase. Use the PIM and memory level of the encryption; at the defaults no option is \
          needed.",
-        "Every password recovers a seed phrase: yours with your own password, another one, such \
-         as a hidden wallet's, with any other. At a terminal you may type several passwords, \
+        "Every password decrypts the container into a seed phrase: yours with your own password, \
+         another one, such as a hidden wallet's, with any other. At a terminal you may type several passwords, \
          each with its settings; every question comes before the work, and each phrase is \
-         shown under its password as soon as it is recovered, on one screen that scrolls.",
+         shown under its password as soon as it is decrypted, on one screen that scrolls.",
     ])
 }
 
@@ -152,7 +152,7 @@ pub(crate) fn long_help() -> String {
         ],
     );
     let note = style::help_note(
-        "The recovered seed phrase is shown on the screen: recover only on a trusted computer \
+        "The decrypted seed phrase is shown on the screen: decrypt only on a trusted computer \
          without a network connection.",
     );
     format!("{asks}\n{}\n{note}", examples())
@@ -165,7 +165,7 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
     let flow = Flow::start(&input, Operation::Decrypt.title());
     let work = settings::choose(options.settings, &mut input, Operation::Decrypt)?;
 
-    let read = terminal::read_container(
+    let read = container_repair::read_container(
         &mut input,
         Operation::Decrypt.title(),
         options.repair.card(Operation::Decrypt, work),
@@ -213,7 +213,7 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
     let (mut engine, reserved) = reserve_largest(largest, work)?;
     eprintln!();
     style::warn(
-        "The seed phrase will be shown: recover only on a trusted offline computer.",
+        "The seed phrase will be shown: decrypt only on a trusted offline computer.",
         "",
     );
 
@@ -247,7 +247,7 @@ pub(crate) fn run(options: Options) -> Result<i32, Failure> {
         drop(screen);
         flow.finish();
         // The same words for any number of passwords, which the main screen does not tell.
-        style::ok("Recovered. The screen shows no seed phrase any more.");
+        style::ok("Decrypted. The screen shows no seed phrase any more.");
         style::hint("When you are done, close this terminal.");
     } else {
         style::hint("When you are done, clear the screen and close this terminal.");
@@ -339,11 +339,11 @@ fn add_passwords(input: &mut Input, first: ToRecover) -> Result<Vec<ToRecover>, 
 fn wants_another(input: &mut Input, typed: usize) -> Result<bool, Failure> {
     // Off the record as the question is (add_passwords): it heads the question's screen only.
     style::warn(
-        "With several passwords, all their seed phrases are shown on one screen.",
-        "Each appears under its password as soon as it is recovered.",
+        "All seed phrases decrypted with these passwords are shown on one screen.",
+        "Each appears under its password as soon as it is decrypted.",
     );
     let question = Question {
-        text: "Recover now, or add another password?",
+        text: "Decrypt now, or add another password?",
         explanation: ANOTHER_EXPLAINED,
         more: Some(readme::HIDDEN_WALLETS),
         record: None,
@@ -352,8 +352,10 @@ fn wants_another(input: &mut Input, typed: usize) -> Result<bool, Failure> {
 }
 
 /// Said under the question about another password.
-const ANOTHER_EXPLAINED: &[&str] =
-    &["Every password recovers a seed phrase of its own, such as a hidden wallet's."];
+const ANOTHER_EXPLAINED: &[&str] = &[
+    "Every password decrypts the container into a seed phrase of its own,",
+    "such as a hidden wallet's.",
+];
 
 /// The answers to the question about another password, with the `typed` ones so far.
 fn another_answers(typed: usize) -> [Answer; 2] {
@@ -362,10 +364,10 @@ fn another_answers(typed: usize) -> [Answer; 2] {
         _ => format!("with the {typed} passwords typed"),
     };
     [
-        Answer::new("Recover now", typed),
+        Answer::new("Decrypt now", typed),
         Answer::new(
             "Add another password",
-            "recovers another seed phrase; settings come next",
+            "decrypts another seed phrase; settings come next",
         ),
     ]
 }
@@ -516,13 +518,12 @@ fn tell_source_check(phrase: &RecoveredPhrase, passphrase: &str) -> Result<(), F
     };
     match phrase.passes_wallet_check(passphrase)? {
         Some(true) => style::ok(format!("It passes the 16-bit check {with}.")),
-        Some(false) => {
-            style::hint(&format!(
-                "It does not pass the 16-bit check {with}. That matters only for a phrase made \
-                 with this check."
-            ));
+        // Without a passphrase a failure is what every phrase made without the check gives, which
+        // most are: it is said only where a passphrase was typed for the test.
+        Some(false) if !passphrase.is_empty() => {
+            style::hint(&format!("It does not pass the 16-bit check {with}."));
         }
-        None => {}
+        Some(false) | None => {}
     }
     Ok(())
 }
@@ -556,15 +557,10 @@ fn show_single(
             style::hint("It confirms the password, not the wallet: mhfe check does that.");
         }
         RecoveryStatus::ReadAs24Detected => {
-            // The usual result for a 24-word phrase, and every other password's: said calmly,
-            // with a wrong password or setting as the case of a shorter phrase only.
+            // The usual result for a 24-word phrase, and every other password's: said calmly.
             style::warn_now(
                 "Not verified: a 24-word phrase has no built-in check.",
                 "Compare it with your wallet.",
-            );
-            style::hint(
-                "If your original seed phrase has 12 to 21 words, a wrong password or setting \
-                 gives this too.",
             );
             style::more(readme::DECRYPT);
         }
@@ -576,13 +572,14 @@ fn show_single(
             style::more(readme::DECRYPT);
         }
     }
-    tell_source_check(phrase, passphrase)?;
     style::write_line("");
     style::write_line(&paint(
         HEADING,
-        format!("Recovered seed phrase, {} words", phrase.words()),
+        format!("Decrypted seed phrase, {} words", phrase.words()),
     ));
     print_result(phrase, input)?;
+    // Under the fingerprint, as what else tells which wallet this is.
+    tell_source_check(phrase, passphrase)?;
     Ok(())
 }
 
@@ -642,8 +639,8 @@ fn show_ambiguous(
             paint(HEADING, format!("{} words", candidate.words())),
             paint(STRONG, status)
         ));
-        tell_source_check(candidate, passphrase)?;
         print_result(candidate, input)?;
+        tell_source_check(candidate, passphrase)?;
     }
     Ok(())
 }

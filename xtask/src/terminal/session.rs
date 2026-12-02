@@ -357,7 +357,7 @@ impl Session {
     /// Up to the container password of `mhfe check`: the container is read on its own private
     /// screen and taken at once.
     pub(crate) fn at_password_prompt(&mut self) -> Result<(), Failure> {
-        self.wait(b"original seed phrase: ")?;
+        self.wait(super::CONTAINER_ASKED)?;
         let container = format!("{}\r", container());
         self.answer(container.as_bytes(), &[b"Container password: "])
     }

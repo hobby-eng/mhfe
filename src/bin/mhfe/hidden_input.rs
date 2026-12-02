@@ -157,7 +157,21 @@ pub(crate) fn read_line(
     shown: bool,
     content: Content,
 ) -> Result<Option<LockedText>, Failure> {
+    read_line_under(&[], prompt, shown, content)
+}
+
+/// [`read_line`] with `heading`, a question and its hints, written above the prompt once the
+/// terminal is switched, as the prompt is: whoever sees the question can type at once.
+pub(crate) fn read_line_under(
+    heading: &[String],
+    prompt: &str,
+    shown: bool,
+    content: Content,
+) -> Result<Option<LockedText>, Failure> {
     let result = with_hidden_keys(|keys| {
+        for line in heading {
+            anstream::eprintln!("{line}");
+        }
         crate::style::prompt(prompt);
         io::Write::flush(&mut io::stderr())?;
         if !shown {

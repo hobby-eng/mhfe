@@ -39,25 +39,6 @@ The [specification](https://github.com/hobby-eng/mhfe-spec) defines the protocol
 [mhfe-core](https://github.com/hobby-eng/mhfe_core) implements its cipher. This repository provides
 an offline command-line tool, a Rust library and a browser package built on that core.
 
-## Contents
-
-- [Getting started](#getting-started)
-- [Menu](#menu)
-- [`mhfe encrypt`](#mhfe-encrypt)
-- [`mhfe decrypt`](#mhfe-decrypt)
-- [`mhfe check`](#mhfe-check)
-- [`mhfe rekey`](#mhfe-rekey)
-- [`mhfe repair`](#mhfe-repair)
-- [`mhfe password`](#mhfe-password)
-- [`mhfe self-test`](#mhfe-self-test)
-- [Help](#help)
-- [Quit](#quit)
-- [Settings: PIM and memory level](#settings-pim-and-memory-level)
-- [In the browser](#in-the-browser)
-- [Scripts and development](#scripts-and-development)
-- [Protocol and compatibility](#protocol-and-compatibility)
-- [Source and license](#source-and-license)
-
 <a id="release-files"></a>
 
 ## Getting started
@@ -120,13 +101,13 @@ Windows Error Reporting. macOS encrypts its swap. See
 ## Menu
 
 Run `mhfe` without arguments in a terminal, or open its launcher. Choose with the arrow keys and
-Enter, or press the entry's number. The sections below follow the menu order; the program's **More**
-links open the relevant section.
+Enter, or press the entry's number. The sections below follow the menu order; the **More** link under
+the title of every screen opens its command's section.
 
 | Menu | Task                         | What it does                                                 |
 | ---- | ---------------------------- | ------------------------------------------------------------ |
 | 1    | [Encrypt](#mhfe-encrypt)     | Put an existing seed phrase into a container                 |
-| 2    | [Decrypt](#mhfe-decrypt)     | Recover one or more seed phrases from a container            |
+| 2    | [Decrypt](#mhfe-decrypt)     | Turn a container back into the seed phrase                   |
 | 3    | [Check](#mhfe-check)         | Rehearse a recovery without showing the phrase               |
 | 4    | [Rekey](#mhfe-rekey)         | Make a replacement container with a new password or settings |
 | 5    | [Repair](#mhfe-repair)       | Repair a damaged container or make its repair words          |
@@ -194,6 +175,31 @@ encrypts the phrase only; it does not ask for or store an existing wallet's pass
 Before relying on the backup, run [Check](#mhfe-check) using the words you wrote down, not the ones
 still on screen. Keep the original backup until that rehearsal matches.
 
+### Settings: PIM and memory level
+
+Both default to **0**. Keep those defaults unless you have a reason to increase the time or memory
+every recovery requires, including your own. `--pim` and `--mem` set them without the questions.
+
+| Memory level      | 0       | 1         | 2       | 3       | 4       | 5        | 6        | … 21  |
+| ----------------- | ------- | --------- | ------- | ------- | ------- | -------- | -------- | ----- |
+| Memory needed     | 2 GiB   | 3 GiB     | 4 GiB   | 6 GiB   | 8 GiB   | 12 GiB   | 16 GiB   | 3 TiB |
+| Recovery at PIM 0 | 1–2 min | 1.5–3 min | 2–4 min | 3–6 min | 4–8 min | 6–12 min | 8–16 min | —     |
+
+These are rough times; encryption with its creation check takes twice as long. PIM ranges from 0 to
+1023 and multiplies the time by `PIM + 1`: PIM 1 doubles it; PIM 1023 means roughly 17–34 hours per
+recovery at memory level 0. The 64-bit native tool supports all memory levels; the browser supports
+level 0 only. MHFE checks native free memory, including Linux cgroup limits, before asking for
+secrets at the first settings choice.
+
+**Keep every non-default setting.** The container stores neither PIM nor memory level. Different
+values recover a different phrase; forgotten values require full-cost trials over the settings,
+with a wallet reference where the phrase cannot check itself. At defaults, the container and
+password suffice for recovery; any wallet BIP39 passphrase is still needed to use its funds.
+
+Higher settings multiply an adversary's password-guessing work by a fixed factor. An extra uniformly
+random EFF password word multiplies the number of passwords by 7,776; a stronger password usually
+helps more.
+
 ### 24 words or the same length
 
 | Container                       | Recovery check                                           | Length revealed | Chance a miscopied word passes the BIP39 checksum |
@@ -220,8 +226,8 @@ mhfe decrypt --pim 0 --mem 0 --repair --words auto
 
 [More CLI examples](https://github.com/hobby-eng/mhfe/blob/main/docs/CLI.md#2-decrypt).
 
-Recover the original seed phrase from a container. Choose its settings, type the container and enter
-the password. The word count identifies the format: 24 words for the default format, 12 to 21 for
+Decrypt a container back into the original seed phrase. Choose its settings, type the container and
+enter the password. The word count identifies the format: 24 words for the default format, 12 to 21 for
 the same-length format.
 
 For a 24-word container, MHFE checks each possible shorter original length. A passing built-in check
@@ -231,8 +237,8 @@ results with your wallet.
 
 For a 24-word container, unless `--words` states 12 to 21, MHFE asks before work starts whether
 the original wallet uses a BIP39 passphrase. For every 24-word reading it reports whether the
-phrase + passphrase check passes. A failure matters only if the wallet was made with that check; a
-phrase made without it almost always fails. A pass does not identify the wallet.
+phrase + passphrase check passes with the passphrase you give. Without one it mentions only a pass:
+a phrase made without that check almost always fails it. A pass does not identify the wallet.
 `--passphrase-used yes|no` answers the question in advance.
 
 `--words N` states the original length. A passing built-in check can overrule it, and MHFE says
@@ -246,11 +252,11 @@ container or a same-length container of exactly that length.
 ### Several passwords and hidden wallets
 
 At a private terminal, after the first password and the question about the original wallet's
-BIP39 passphrase, MHFE offers to recover now or add another password, and again after each one
+BIP39 passphrase, MHFE offers to decrypt now or add another password, and again after each one
 added, up to 16 passwords. Each password has its own PIM and memory level; Enter accepts the
 **first password's settings**. All questions come before the work.
 
-Each result appears under its password as soon as it is recovered, so you can read it while the next
+Each result appears under its password as soon as it is decrypted, so you can read it while the next
 recovery runs. Once all are finished, scroll with the arrow keys or Page Up and Page Down; the mouse
 wheel also works in terminals that translate it to those keys. Enter or Escape clears the screen.
 MHFE keeps the scrollable lines in memory it attempts to lock, asks Linux and macOS to close it to
@@ -527,31 +533,6 @@ codes.
 Choose **Quit**, or press Escape or q at the main menu. From a command, Escape or q at a list and
 Ctrl+D at an empty prompt return to the menu; Ctrl+C ends both. A standalone cancelled command ends
 with exit code 130.
-
-## Settings: PIM and memory level
-
-Both default to **0**. Keep those defaults unless you have a reason to increase the time or memory
-every recovery requires, including your own. `--pim` and `--mem` set them without the questions.
-
-| Memory level      | 0       | 1         | 2       | 3       | 4       | 5        | 6        | … 21  |
-| ----------------- | ------- | --------- | ------- | ------- | ------- | -------- | -------- | ----- |
-| Memory needed     | 2 GiB   | 3 GiB     | 4 GiB   | 6 GiB   | 8 GiB   | 12 GiB   | 16 GiB   | 3 TiB |
-| Recovery at PIM 0 | 1–2 min | 1.5–3 min | 2–4 min | 3–6 min | 4–8 min | 6–12 min | 8–16 min | —     |
-
-These are rough times; encryption with its creation check takes twice as long. PIM ranges from 0 to
-1023 and multiplies the time by `PIM + 1`: PIM 1 doubles it; PIM 1023 means roughly 17–34 hours per
-recovery at memory level 0. The 64-bit native tool supports all memory levels; the browser supports
-level 0 only. MHFE checks native free memory, including Linux cgroup limits, before asking for
-secrets at the first settings choice.
-
-**Keep every non-default setting.** The container stores neither PIM nor memory level. Different
-values recover a different phrase; forgotten values require full-cost trials over the settings,
-with a wallet reference where the phrase cannot check itself. At defaults, the container and
-password suffice for recovery; any wallet BIP39 passphrase is still needed to use its funds.
-
-Higher settings multiply an adversary's password-guessing work by a fixed factor. An extra uniformly
-random EFF password word multiplies the number of passwords by 7,776; a stronger password usually
-helps more.
 
 ## In the browser
 

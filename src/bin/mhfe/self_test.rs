@@ -103,7 +103,7 @@ pub(crate) fn vectors_cost() -> String {
 }
 
 /// The title of `mhfe self-test`.
-const TITLE: &str = "Test this program";
+pub(crate) const TITLE: &str = "Test this program";
 /// How the message of a part that stops the program begins.
 const FAILED: &str = "Self-test failed";
 
