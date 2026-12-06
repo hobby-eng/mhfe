@@ -1,6 +1,6 @@
 # AUD-015 harnesses
 
-Scripts of audit AUD-015 ([report](../audit-15-2026-10-09.md)), a full audit of mhfe with a compact
+Scripts of audit AUD-015 ([report](../0.6.0.md#aud-015)), a full audit of mhfe with a compact
 team. The reviewed source is commit `ca0086acf545d07bfe008ae340554124a48442bf` (before the privacy
 rewrite during the review `4c3a6909bced0f0907f61ae291b11bb6bb419689`, with the same source files;
 after the second privacy rewrite of the same day `abb16671b641378c0fc3c4d855f8d126498e754b`)

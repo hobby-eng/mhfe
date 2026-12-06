@@ -1,6 +1,6 @@
 # AUD-044 harnesses
 
-Probes of audit AUD-044 of mhfe. The report is [`../AUD-044-2026-11-01.md`](../AUD-044-2026-11-01.md).
+Probes of audit AUD-044 of mhfe. The report is [`../AUD-044-2026-11-01.md`](../0.7.0.md#aud-044).
 They ran against the tree `37a0d4fe6d0819bc654d69c69afbe693bd72d450`, public test data only.
 
 - `run-logged.sh <evidence folder> <name> <command...>` runs one command and keeps its output, exact

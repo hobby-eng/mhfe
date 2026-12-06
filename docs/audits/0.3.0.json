@@ -1,0 +1,874 @@
+{
+  "schemaVersion": 1,
+  "version": "0.3.0",
+  "releaseCommit": "cf0defcfff1f5795ec0d1f16b2d82cd0efe07a8c",
+  "rounds": [
+    {
+      "$schema": "https://raw.githubusercontent.com/hobby-eng/multi-chain-wallet-tools/main/docs/audit-report.schema.json",
+      "schemaVersion": 1,
+      "auditId": "AUD-001",
+      "auditNumber": 1,
+      "date": "2026-09-22",
+      "title": "MHFE prototype implementation audit",
+      "reviewer": {
+        "name": "OpenAI Codex",
+        "model": "GPT-6 family (exact service snapshot unavailable)",
+        "reasoningEffort": null
+      },
+      "snapshot": {
+        "commit": null,
+        "commitComplete": false,
+        "workingTree": "No initial commit; all implementation files were untracked. Audit files are excluded from the fingerprint.",
+        "sourceFingerprint": "7952ef4c8ed8388980d2bf0ac5884046fb8d41b377d840176c60da4e7a86415a",
+        "firstPublishedCommit": "5ac08b2812a6519831b1981c101a24340c7bb11a",
+        "publicationRelationship": "First immutable commit containing all seven verified AUD-001 remediations. AUD-002 independently confirmed their presence there; this does not replace the original pre-commit audit snapshot."
+      },
+      "scope": {
+        "included": [
+          "BIP39 parsing and universal N-to-24 packing",
+          "recovery verifier",
+          "Feistel, KDF, PRF and inverse wiring",
+          "native, CLI, WASM and Worker APIs",
+          "dependency and release configuration",
+          "published vector integration",
+          "security and user documentation"
+        ],
+        "excluded": [
+          "formal cryptanalysis",
+          "independent specialist certification",
+          "hardware wallet execution",
+          "Firefox runtime acceptance",
+          "cross-platform and reproducible release builds"
+        ],
+        "externalSpecificationSha256": "179a30af6960882b42bcdc9863c6be553194cac8465ef9202c0206913dbd3d45"
+      },
+      "checks": [
+        {
+          "checkId": "CHECK-FUN-001",
+          "outcome": "passed",
+          "evidence": "Seventeen fast library tests passed, including literal byte/bit order, UTF-8 validity and preservation, byte-length boundaries, real packed-state detection, and complete ambiguity reporting."
+        },
+        {
+          "checkId": "CHECK-SEC-004",
+          "outcome": "passed-with-limitations",
+          "evidence": "Specification/source comparison and previously completed vector traces; no security proof."
+        },
+        {
+          "checkId": "CHECK-API-001",
+          "outcome": "passed-after-remediation",
+          "evidence": "Native/WASM contract review and Chromium byte/module probes."
+        },
+        {
+          "checkId": "CHECK-BLD-001",
+          "outcome": "passed-after-remediation",
+          "evidence": "Locked native and WASM builds plus standalone API check."
+        },
+        {
+          "checkId": "CHECK-BLD-003",
+          "outcome": "passed",
+          "evidence": "11 direct crates.io dependencies, no path/Git dependencies; RustSec reported no advisories across 61 packages."
+        },
+        {
+          "checkId": "CHECK-UI-002",
+          "outcome": "passed-in-chromium-only",
+          "evidence": "Recorded real-parameter round trip: 85.337 s encrypt, 84.145 s decrypt."
+        }
+      ],
+      "findings": [
+        {
+          "id": "AUD-001-SEC001",
+          "category": "SEC",
+          "kind": "finding",
+          "title": "Operational APIs retained unnecessary secret transcripts and lacked systematic best-effort cleanup",
+          "severity": "medium",
+          "status": "verified",
+          "releaseBlocking": false,
+          "affected": [
+            "src/lib.rs",
+            "src/wasm_api.rs",
+            "src/main.rs"
+          ],
+          "reproduction": "Inspect the initial operational result and buffer ownership paths.",
+          "expected": "Routine operations expose only required outputs and release reachable secret buffers on normal disposal.",
+          "observed": "Early result types exposed plaintext and round transcript material and several owned buffers lacked systematic cleanup.",
+          "impact": "Consumers could retain substantially more sensitive material than required.",
+          "evidence": "Final source separates operational and vector-only results and uses zeroize/Zeroizing on reachable owners.",
+          "recommendedFix": "Separate debug/vector transcripts and apply best-effort cleanup without claiming physical erasure.",
+          "requiredVerification": "Source trace, API tests and browser disposal checks."
+        },
+        {
+          "id": "AUD-001-API001",
+          "category": "API",
+          "kind": "finding",
+          "title": "Worker-owned WASM loading conflicted with offline single-file integration",
+          "severity": "medium",
+          "status": "verified",
+          "releaseBlocking": false,
+          "affected": [
+            "web/client.js",
+            "web/mhfe-worker.js",
+            "web/README.md"
+          ],
+          "reproduction": "Initialize the initial Worker in an embedded document with connect-src none.",
+          "expected": "The Worker starts without network access and signals readiness before operations.",
+          "observed": "The initial Worker needed to fetch its WASM URL.",
+          "impact": "Single-file offline consumers could fail or weaken CSP.",
+          "evidence": "Final Chromium probes passed with caller-supplied WebAssembly.Module and byte initialization.",
+          "recommendedFix": "Pass compiled modules or bytes through an explicit initialization handshake.",
+          "requiredVerification": "Byte/module startup, readiness, failure and cancellation probes under offline CSP."
+        },
+        {
+          "id": "AUD-001-BLD001",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "Release and WASM crate-type integration initially failed to link cleanly",
+          "severity": "medium",
+          "status": "verified",
+          "releaseBlocking": true,
+          "affected": [
+            "Cargo.toml",
+            "scripts/build-wasm.sh"
+          ],
+          "reproduction": "Build clean native release and browser artifacts under the initial combined crate-type setup.",
+          "expected": "Both native rlib/CLI and WASM cdylib artifacts build from the locked standalone crate.",
+          "observed": "The initial configuration produced output/link integration failures.",
+          "impact": "A release could fail despite successful source-level checks.",
+          "evidence": "Final locked native build, explicit cargo rustc cdylib build, bindings and standalone check passed.",
+          "recommendedFix": "Keep the reusable native rlib default and request cdylib explicitly in the WASM build.",
+          "requiredVerification": "Clean native and WASM release builds and generated API verification."
+        },
+        {
+          "id": "AUD-001-FUN001",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "Required fixed-point refusal was absent",
+          "severity": "low",
+          "status": "verified",
+          "releaseBlocking": false,
+          "affected": [
+            "src/lib.rs",
+            "src/wasm_api.rs"
+          ],
+          "reproduction": "Review encryption completion against the suite requirement for Y equal to X.",
+          "expected": "A fixed point is refused with a stable error.",
+          "observed": "No equality guard was present.",
+          "impact": "A rare fixed point could expose the source as the apparent container.",
+          "evidence": "The FIXED_POINT path and equality/non-equality unit test pass.",
+          "recommendedFix": "Compare input and output state before encoding the container.",
+          "requiredVerification": "Unit and adapter error-mapping tests."
+        },
+        {
+          "id": "AUD-001-FUN002",
+          "category": "FUN",
+          "kind": "finding",
+          "title": "Recovery required an explicit source length instead of implementing the specified automatic detection",
+          "severity": "medium",
+          "status": "verified",
+          "releaseBlocking": false,
+          "affected": [
+            "src/lib.rs",
+            "src/main.rs",
+            "src/wasm_api.rs",
+            "web/client.js",
+            "web/mhfe-worker.js"
+          ],
+          "reproduction": "Inspect the original recovery APIs and observe that source_words was mandatory and only one verifier layout was tested.",
+          "expected": "After one inverse permutation, every short layout is tested; one match selects it, no match falls back to 24 words, and multiple matches report the complete set.",
+          "observed": "Automatic detection and ambiguity reporting were absent.",
+          "impact": "Recovery depended on separately supplied length metadata and could not implement the specification's ambiguity rule.",
+          "evidence": "The final core, CLI, WASM, and Worker expose automatic recovery; tests cover zero, one, two, three, and four matches and real packed states.",
+          "recommendedFix": "Implement one complete classifier shared by every automatic recovery adapter while retaining explicit length as an override.",
+          "requiredVerification": "Fast classifier tests, WASM library compilation, and JavaScript syntax checks."
+        },
+        {
+          "id": "AUD-001-API002",
+          "category": "API",
+          "kind": "finding",
+          "title": "Argon2 work-area allocation could abort instead of returning a typed error",
+          "severity": "low",
+          "status": "verified",
+          "releaseBlocking": false,
+          "affected": [
+            "src/lib.rs",
+            "src/wasm_api.rs"
+          ],
+          "reproduction": "Inspect allocation of the 512 MiB Block vector under constrained memory.",
+          "expected": "Reservation failure reaches the caller as a stable error.",
+          "observed": "Direct allocation could terminate before structured error handling.",
+          "impact": "A constrained Worker or CLI could disappear without a useful diagnostic.",
+          "evidence": "Final source uses fallible reservation and maps MEMORY_ALLOCATION_FAILURE; real host OOM was not induced.",
+          "recommendedFix": "Reserve fallibly before initializing the KDF work area.",
+          "requiredVerification": "Error-path unit test or a controlled allocator-failure harness."
+        },
+        {
+          "id": "AUD-001-DOC001",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "Worker termination documentation overstated zeroization guarantees",
+          "severity": "low",
+          "status": "verified",
+          "releaseBlocking": false,
+          "affected": [
+            "README.md",
+            "API.md",
+            "web/README.md"
+          ],
+          "reproduction": "Compare the original cancellation claim with browser Worker termination semantics.",
+          "expected": "Documentation distinguishes reachable-buffer cleanup from guaranteed physical erasure.",
+          "observed": "Initial wording implied termination runs cleanup and erases memory.",
+          "impact": "Consumers could rely on a guarantee the browser does not provide.",
+          "evidence": "Final documentation consistently describes normal disposal and forced termination limitations.",
+          "recommendedFix": "State cleanup limits explicitly.",
+          "requiredVerification": "Documentation consistency review."
+        }
+      ],
+      "observations": [
+        {
+          "id": "AUD-001-ARC001",
+          "category": "ARC",
+          "kind": "observation",
+          "title": "Prototype repository has no immutable revision history",
+          "severity": "info",
+          "status": "accepted",
+          "releaseBlocking": false,
+          "evidence": "Git reports no HEAD and all implementation paths as untracked.",
+          "reproduction": "Run git status and git rev-parse HEAD.",
+          "expected": "Audit evidence is preferably tied to an immutable commit.",
+          "observed": "Only a manifest fingerprint identifies the reviewed tree.",
+          "impact": "Later provenance and remediation comparisons are harder.",
+          "recommendedFix": "Create an initial reviewed commit before publication.",
+          "requiredVerification": "Record the commit and rerun release gates."
+        }
+      ],
+      "remediation": [
+        {
+          "id": "AUD-001-SEC001",
+          "status": "verified",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Final source/API review"
+        },
+        {
+          "id": "AUD-001-API001",
+          "status": "verified",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Chromium module/byte probes"
+        },
+        {
+          "id": "AUD-001-BLD001",
+          "status": "verified",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Native and WASM builds"
+        },
+        {
+          "id": "AUD-001-FUN001",
+          "status": "verified",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Unit and API error tests"
+        },
+        {
+          "id": "AUD-001-FUN002",
+          "status": "verified",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Fast classifier, WASM library, and JavaScript checks"
+        },
+        {
+          "id": "AUD-001-API002",
+          "status": "verified",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Fallible allocation path; real OOM not induced"
+        },
+        {
+          "id": "AUD-001-DOC001",
+          "status": "verified",
+          "fixCommit": null,
+          "verificationCommit": null,
+          "evidence": "Documentation review"
+        }
+      ],
+      "limitations": [
+        "No independent cryptography-specialist audit or formal security proof.",
+        "No full Unicode 18 normalization implementation.",
+        "No Firefox runtime acceptance, cross-platform release build, Docker run or reproducibility comparison.",
+        "No induced out-of-memory test.",
+        "The expensive vector replay and full Chromium round trip passed before final cleanup-only and documentation/test edits and were not repeated at the owner's request.",
+        "Final fingerprint verification was limited to formatting, seventeen fast library tests, a WASM library check, and JavaScript syntax checks."
+      ],
+      "historicalEvidence": {
+        "publishedVectorReplaySeconds": 682.91,
+        "chromiumEncryptSeconds": 85.337,
+        "chromiumDecryptSeconds": 84.145,
+        "artifactSha256": {
+          "linuxCli": "bd50d8e07704d652ee97ac4995f8dbc217259e8c8116b81705bd27b47697bfb0",
+          "wasm": "0233f29c02aa4ea2560432f261bcc4a2034e5e9c3d9ebc31f31a7b1b2c1d067c",
+          "client": "12dc4f93fc5111f5c00a942479b7fbf085be89cbba0da6649cf830862a872c0a",
+          "worker": "ef4699d1f0b1c0ddfae7eddfe0a9c3cea0a52ffbb4199c88f4fe5f3ed4711b95"
+        }
+      },
+      "privacyRedaction": {
+        "kind": "privacy-only-metadata-redaction",
+        "homePath": "/home/user",
+        "locationAnnotations": "omitted",
+        "timestampsUTC": true,
+        "reviewedSourceHashesUnchanged": true,
+        "findingsAndOutcomesUnchanged": true,
+        "newAudit": false,
+        "amendments": [
+          {
+            "dateUtc": "2026-10-09",
+            "authorizedBy": "repository owner",
+            "changes": [
+              "Commit references of the history replaced by the second privacy rewrite of 2026-10-09 now name the commits that replaced them: 01d8558a8dc66d86b2300871dae4efeebbd23fb9 -> 5ac08b2812a6519831b1981c101a24340c7bb11a."
+            ],
+            "note": "Documentation-only edit; no check was rerun.",
+            "commitMap": {
+              "01d8558a8dc66d86b2300871dae4efeebbd23fb9": "5ac08b2812a6519831b1981c101a24340c7bb11a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "auditId": "AUD-002",
+      "auditNumber": 2,
+      "date": "2026-09-22",
+      "title": "MHFE implementation conformance, contract and build audit",
+      "reviewer": {
+        "name": "Claude Code (Anthropic), independent read-only reviewer",
+        "model": "claude-fable-5-1",
+        "reasoningEffort": null,
+        "metadataNote": "Reasoning-effort setting was not exposed by the client; null means unrecorded."
+      },
+      "snapshot": {
+        "commit": "5ac08b2812a6519831b1981c101a24340c7bb11a",
+        "commitComplete": true,
+        "workingTree": "Evidence capture began on an uncommitted tree (15 untracked paths); the commit was created and pushed during the review (author date 2026-09-22T15:51:03Z, GitHub HEAD identical). Recomputed source fingerprint after the commit is unchanged. Working tree clean apart from this audit record.",
+        "sourceFingerprint": "7fee380ec0cc977dc82a38201f29fdb9c9f5b20be24ac1991d3161cf4b6c0236",
+        "fingerprintMethod": "SHA-256 of a sorted per-file SHA-256 manifest of 29 files",
+        "keyFiles": {
+          "src/lib.rs": "412c4790190a85d9",
+          "src/main.rs": "8c3eabf08c64b491",
+          "src/wasm_api.rs": "1f25ea6de2e3f2cc",
+          "tests/published_vectors.rs": "29ee9b500c5124da",
+          "web/client.js": "6a446858ed553f6a",
+          "web/mhfe-worker.js": "cfab863f602420f4",
+          "web/client.d.ts": "d5d9435b3fc60095"
+        },
+        "artifacts": {
+          "target/release/mhfe": "2a16ff3593b3ea7e0c1f99f27a6d43120fc098a7f80caf5051d780ca14cc01f2",
+          "dist/wasm/mhfe_bg.wasm (pre-existing, stale)": "0233f29c02aa4ea2560432f261bcc4a2034e5e9c3d9ebc31f31a7b1b2c1d067c"
+        },
+        "companionSpecification": {
+          "repository": "mhfe_spec",
+          "commit": "e87eb5cdbd02b41c15aa512cd32055d56d3bd760",
+          "specSha256": "d5e241135d32a3ccd62bc9ebc00f0e6773e1cccfc67afa3882209d3ae2b44812"
+        },
+        "remote": "git@github.com:hobby-eng/mhfe.git",
+        "remoteHeadMatched": true
+      },
+      "scope": [
+        "Full read of Rust core, CLI, WASM API, Worker client, tests, scripts, workflows, manifests and documentation",
+        "Specification conformance trace against SPECIFICATION-PLAIN.md",
+        "Static gates: fmt, clippy (native, wasm32), unit tests, cargo doc, cargo audit, release build",
+        "Repository replay of the six published vectors (ignored test) in release mode",
+        "Differential testing: three new CLI vectors (12/18/24 words, official BIP39 entropies 7f/80/7f, synthetic public password) recomputed by an independent Python implementation in both directions",
+        "Adversarial CLI probes: 10 negative, 4 full-cost semantic",
+        "Node.js probes of the pre-existing dist/wasm build: parameters, PIM boundary and integer wrap, one real round trip",
+        "Dependency provenance, license inventory, workflow pinning, release packaging",
+        "Documentation claim checks including the README password-guessing table",
+        "Exclusions: no cryptanalysis, no browser session, no WASM rebuild, no OOM induction, no cross-platform builds"
+      ],
+      "checks": {
+        "fmt": "pass",
+        "clippyNative": "pass",
+        "clippyWasm32": "pass",
+        "unitTests": {
+          "passed": 17,
+          "failed": 0,
+          "ignored": 1
+        },
+        "cargoDoc": "pass",
+        "cargoAudit": {
+          "crates": 61,
+          "advisoriesLoaded": 1261,
+          "findings": 0,
+          "exit": 0
+        },
+        "releaseBuild": {
+          "binarySha256": "2a16ff3593b3ea7e0c1f99f27a6d43120fc098a7f80caf5051d780ca14cc01f2",
+          "bytes": 1080832
+        },
+        "publishedVectorReplay": {
+          "passed": 1,
+          "failed": 0,
+          "testSeconds": 1275.89,
+          "wallClock": "21:28",
+          "maxRssKib": 527212,
+          "note": "two concurrent Argon2id jobs on the host"
+        },
+        "differentialVectors": {
+          "generated": 3,
+          "sourceWords": [
+            12,
+            18,
+            24
+          ],
+          "independentForward": 3,
+          "independentInverse": 3,
+          "failed": 0,
+          "cliEncryptDecryptSeconds": [
+            [
+              57.8,
+              58.4
+            ],
+            [
+              59.9,
+              61.9
+            ],
+            [
+              60.6,
+              78.2
+            ]
+          ],
+          "scriptSha256": "f0232ff4e884328f1b9bf1a63e1f50b73734598ebbeea46c0db9cfeb6edea5fa"
+        },
+        "negativeProbes": {
+          "run": 10,
+          "behavedAsDocumented": 10
+        },
+        "semanticProbes": {
+          "run": 4,
+          "note": "wrong password under auto-detection yields unverified 24-word fallback (specified); explicit length yields RECOVERY_VERIFIER_MISMATCH; wrong PIM yields fallback; irregular whitespace accepted"
+        },
+        "nodeWasmProbes": {
+          "parameters": "pass",
+          "roundTrip": {
+            "encryptSeconds": 91.8,
+            "decryptSeconds": 92.2,
+            "matchedPublishedContainer": true
+          },
+          "pimWrap": {
+            "2^32": "accepted as 0",
+            "2^32+31": "accepted as 31",
+            "2^32+32": "INVALID_PIM",
+            "-1": "INVALID_PIM"
+          },
+          "sourceWordsWrap": "2^32+12 accepted as 12"
+        },
+        "distVsWebSources": "fail (dist lacks decryptAuto paths; built before last source edits)",
+        "lockfile": {
+          "packages": 61,
+          "registrySources": 60,
+          "gitOrPath": 0,
+          "directDependencies": 11
+        },
+        "licenses": {
+          "resolvedPackages": 54,
+          "nonPermissive": 0
+        },
+        "workflowPinning": "actions-rust-lang/audit SHA-pinned; actions/checkout@v4 tag-pinned",
+        "audit01JsonSchema": "valid",
+        "audit01RemediationsPresent": 7,
+        "repositoryUrl": "HTTP 404 at start of review; HTTP 200 after push (public)",
+        "privateVulnerabilityReporting": {
+          "hobby-eng/mhfe": false,
+          "hobby-eng/mhfe-spec": false
+        }
+      },
+      "findings": [
+        {
+          "id": "AUD-002-API001",
+          "category": "API",
+          "kind": "finding",
+          "title": "Worker and WASM adapters wrap pim values of 2^32 and above instead of rejecting them",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "Node.js probe: new MhfeEngine(4294967296) reports pim 0; new MhfeEngine(4294967327) reports pim 31 / effectivePasses 384; decryptJson(container, 4294967308) executes as 12 words. Generated glue passes numbers to i32 parameters without range checks; Worker requireInteger accepts any non-negative safe integer.",
+          "reproduction": "initSync the dist; call new MhfeEngine(2**32) and read engine.pim; call decryptJson(container, 2**32+12) with a staged password.",
+          "expected": "Every adapter rejects pim outside 0..31 with INVALID_PIM and sourceWords outside {12,15,18,21,24} with INVALID_SOURCE_WORDS.",
+          "observed": "Values >= 2^32 are reduced modulo 2^32 and executed; the Worker guards sourceWords but not pim; direct WASM callers are unguarded for both.",
+          "impact": "A caller with an out-of-range PIM silently gets a container at a different work factor; the returned pim field allows detection; the Rust core is correct.",
+          "recommendedFix": "Bound pim to 0..maxPim in web/mhfe-worker.js ensureEngine and in web/client.js; document integer-range responsibility for direct WASM callers; add a Node test for 2**32.",
+          "requiredVerification": "Worker rejects 2**32 and 2**32+31 with INVALID_PIM; PIM 0..31 still pass; boundary covered by verify-wasm-api.mjs or a new test.",
+          "files": [
+            "web/mhfe-worker.js",
+            "web/client.js",
+            "dist/wasm/mhfe.js"
+          ]
+        },
+        {
+          "id": "AUD-002-BLD001",
+          "category": "BLD",
+          "kind": "finding",
+          "title": "Browser operational exports have no automated runtime check; local build is stale",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "verify-wasm-api.mjs checks only suite parameters and PIM 32; diff web/*.js dist/*.js shows dist lacks decryptAuto paths; dist/wasm/mhfe.d.ts has no decryptAutoJson; measurements/local-browser-pim-0.json predates automatic detection.",
+          "reproduction": "diff web/client.js dist/client.js; grep decryptAuto dist/wasm/mhfe.d.ts; read scripts/verify-wasm-api.mjs.",
+          "expected": "At least one automated check executes encryptJson, decryptJson and decryptAutoJson of the generated WASM; recorded browser evidence corresponds to the source it describes.",
+          "observed": "No operational export is executed by any automated check; the automatic-detection path has no runtime evidence in any browser build; the stale binary still reproduces the published container under Node.js.",
+          "impact": "A regression confined to the wasm-bindgen boundary of the operational exports would pass CI.",
+          "recommendedFix": "Add a real PIM 0 round trip (about 90 s under Node.js) to verify-wasm-api.mjs or a CI step; rebuild dist with scripts/build-wasm.sh and re-record the browser measurement using the automatic-detection path.",
+          "requiredVerification": "CI log shows the round trip; dist/wasm/mhfe.d.ts contains decryptAutoJson; measurement file names its source fingerprint.",
+          "files": [
+            "scripts/verify-wasm-api.mjs",
+            ".github/workflows/ci.yml",
+            ".github/workflows/release.yml",
+            "measurements/local-browser-pim-0.json"
+          ]
+        },
+        {
+          "id": "AUD-002-DOC001",
+          "category": "DOC",
+          "kind": "finding",
+          "title": "Security-reporting channel named in SECURITY.md is not enabled; specification unlinked",
+          "severity": "low",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "GET /repos/hobby-eng/mhfe/private-vulnerability-reporting returns {\"enabled\": false} (same for mhfe-spec); README has no link to the specification repository; repository was 404 at the start of the review and public after the push.",
+          "reproduction": "Query the private-vulnerability-reporting endpoint unauthenticated; search README.md for a specification URL.",
+          "expected": "The channel named in SECURITY.md is enabled; README links the companion specification.",
+          "observed": "Private vulnerability reporting disabled; Cargo.toml URL now resolves; specification repository unlinked.",
+          "impact": "A reporter following SECURITY.md cannot open a private advisory; the release workflow packages SECURITY.md into archives.",
+          "recommendedFix": "Enable private vulnerability reporting (both repositories) or name an alternative private channel; link https://github.com/hobby-eng/mhfe-spec from README.md.",
+          "requiredVerification": "Endpoint returns {\"enabled\": true}; README link resolves.",
+          "files": [
+            "SECURITY.md",
+            "README.md"
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "id": "AUD-002-SEC001",
+          "category": "SEC",
+          "kind": "observation",
+          "title": "Verifier and fixed-point comparisons are not constant-time",
+          "severity": "info",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "src/lib.rs 723 and 776 use != and == on verifier and state bytes.",
+          "reproduction": "Read the two functions.",
+          "expected": "No requirement in the threat model; noted for reuse elsewhere.",
+          "observed": "Non-constant-time comparisons on values the container holder can compute.",
+          "impact": "None for the current threat model; Argon2id timing dominates.",
+          "recommendedFix": "Optional subtle::ConstantTimeEq.",
+          "requiredVerification": "None."
+        },
+        {
+          "id": "AUD-002-API002",
+          "category": "API",
+          "kind": "observation",
+          "title": "Terminating a client before ready() is observed leaves an unhandled rejection",
+          "severity": "info",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "web/client.js rejects #ready from terminate/cancel/error handlers; no internal handler attached.",
+          "reproduction": "Construct a client and call cancel() before awaiting ready().",
+          "expected": "No unhandledrejection event.",
+          "observed": "Internal promise rejects unobserved; console noise only.",
+          "impact": "Cosmetic.",
+          "recommendedFix": "Attach a no-op catch to #ready while returning the original promise from ready().",
+          "requiredVerification": "None."
+        },
+        {
+          "id": "AUD-002-FUN001",
+          "category": "FUN",
+          "kind": "observation",
+          "title": "Wrong password under automatic detection returns an unverified 24-word result",
+          "severity": "info",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "CLI probe: wrong password without --source-words exits 0 with Detected source words 24 and Recovery verified false; with --source-words 12 exits 1 with RECOVERY_VERIFIER_MISMATCH.",
+          "reproduction": "Decrypt the published 12-word container with a wrong password, with and without --source-words.",
+          "expected": "Specified fallback behaviour; consumers must surface the unverified flag.",
+          "observed": "Behaves as specified across CLI, Rust, WASM and Worker results.",
+          "impact": "A consumer that ignores recovery_verified / recoveryVerifier could present garbage as a recovered phrase.",
+          "recommendedFix": "Print an explicit warning line on the unverified CLI path; keep the flag prominent in consumers.",
+          "requiredVerification": "None."
+        },
+        {
+          "id": "AUD-002-BLD002",
+          "category": "BLD",
+          "kind": "observation",
+          "title": "actions/checkout is tag-pinned while the audit action is SHA-pinned",
+          "severity": "info",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "Four workflows use actions/checkout@v4; audit action pinned to 72c09e02.",
+          "reproduction": "grep uses: .github/workflows/*.yml",
+          "expected": "Uniform SHA pinning.",
+          "observed": "Mixed pinning.",
+          "impact": "Supply-chain posture inconsistency only.",
+          "recommendedFix": "Pin checkout to a SHA with a version comment; Dependabot keeps it updated.",
+          "requiredVerification": "None."
+        },
+        {
+          "id": "AUD-002-DOC002",
+          "category": "DOC",
+          "kind": "observation",
+          "title": "README password-guessing table re-derived; figures are correct",
+          "severity": "info",
+          "status": "open",
+          "releaseBlocking": false,
+          "evidence": "All 24 cells of A^L/2 x 84.145 s and the 2.46x ratio recomputed.",
+          "reproduction": "Recompute the table.",
+          "expected": "Correct figures.",
+          "observed": "Correct figures.",
+          "impact": "None.",
+          "recommendedFix": "None.",
+          "requiredVerification": "None."
+        }
+      ],
+      "remediation": [
+        {
+          "id": "AUD-002-API001",
+          "status": "verified",
+          "fixCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+          "verificationCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+          "evidence": "Rebuilt WASM Node probes reject oversized and fractional PIM values and wrapped source lengths; Worker-client boundary test passed."
+        },
+        {
+          "id": "AUD-002-BLD001",
+          "status": "verified",
+          "fixCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+          "verificationCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+          "evidence": "GitHub CI run 35757633265 rebuilt WASM and passed the published-vector encryptJson/decryptAutoJson round trip."
+        },
+        {
+          "id": "AUD-002-DOC001",
+          "status": "verified",
+          "fixCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+          "verificationCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+          "evidence": "GitHub API returned enabled true for both repositories; existing specification links were rechecked."
+        }
+      ],
+      "priorFindingsStatus": {
+        "AUD-001": "all seven remediations verified present in this source state"
+      },
+      "limitations": [
+        "No browser session (Chromium or Firefox) was run; the current Worker source and its automatic-detection path were exercised only by static review and wasm32 clippy.",
+        "Node.js probes used the pre-existing stale WASM binary; the distribution was not rebuilt.",
+        "Host out-of-memory behaviour was not induced.",
+        "No side-channel measurement, cross-platform build, reproducible-build comparison, or cryptanalysis was performed.",
+        "Evidence capture started before the initial commit existed; all evidence was re-attributed to commit 5ac08b2812a6519831b1981c101a24340c7bb11a after verifying the tree fingerprint is unchanged."
+      ],
+      "environment": {
+        "os": "Linux 7.0.0-31-generic x86_64",
+        "cpu": "Intel i7-1260P",
+        "memTotalKb": 15448300,
+        "rustc": "1.98.1 (48a229cea 2026-09-01)",
+        "cargo": "1.98.1",
+        "cargoAudit": "0.22.2",
+        "node": "24.19.0",
+        "python": "3.14.4",
+        "cryptography": "46.0.5",
+        "git": "2.53.0"
+      },
+      "evidenceCaptureWindowUtc": {
+        "start": "2026-09-22T15:25:00Z",
+        "end": "2026-09-22T16:10:00Z"
+      },
+      "privacyRedaction": {
+        "kind": "privacy-only-metadata-redaction",
+        "homePath": "/home/user",
+        "locationAnnotations": "omitted",
+        "timestampsUTC": true,
+        "reviewedSourceHashesUnchanged": true,
+        "findingsAndOutcomesUnchanged": true,
+        "newAudit": false,
+        "amendments": [
+          {
+            "dateUtc": "2026-10-09",
+            "authorizedBy": "repository owner",
+            "changes": [
+              "Local clock times replaced by UTC (11:27, 13:24 and 10:32 UTC)."
+            ],
+            "note": "Documentation-only edit; no check was rerun."
+          },
+          {
+            "dateUtc": "2026-10-09",
+            "authorizedBy": "repository owner",
+            "changes": [
+              "Commit references of the history replaced by the second privacy rewrite of 2026-10-09 now name the commits that replaced them: 01d8558a8dc66d86b2300871dae4efeebbd23fb9 -> 5ac08b2812a6519831b1981c101a24340c7bb11a, cdf7123e737dee49a9a5710a5b6ef67f35855e41 -> dad721673a7a4a44eb31b59c165a92a6dd938c71."
+            ],
+            "note": "Documentation-only edit; no check was rerun.",
+            "commitMap": {
+              "01d8558a8dc66d86b2300871dae4efeebbd23fb9": "5ac08b2812a6519831b1981c101a24340c7bb11a",
+              "cdf7123e737dee49a9a5710a5b6ef67f35855e41": "dad721673a7a4a44eb31b59c165a92a6dd938c71"
+            }
+          },
+          {
+            "dateUtc": "2026-10-09",
+            "authorizedBy": "repository owner",
+            "changes": [
+              "The companion specification commit e87eb5cdbd02b41c15aa512cd32055d56d3bd760 is not in mhfe_spec. The reviewed commit was 4e7d03a1e1cbf68b407c3affd93c786884cd6ed1. On 2026-09-22 it was amended and force-pushed off main (its successor b3f64306563d15832c846601d16fd20236a0ea75), so it was on no branch when the history rewrite of 2026-10-09 rewrote it into e87eb5cd, with the same tree 29cd36e076f9e4826ef6f724ef46663848700cb4. No branch or tag ever pointed to e87eb5cd, and it was removed when unreachable objects were pruned. The amended successor became 61033431380c7d5e8ad58f493ebc22a4ff8e69b4 (tag v0.3.0), whose tree differs from the reviewed one in 6 paths, SPECIFICATION-PLAIN.md among them. No commit of the current mhfe_spec history has the reviewed tree or the reviewed SPECIFICATION-PLAIN.md SHA-256 d5e241135d32a3ccd62bc9ebc00f0e6773e1cccfc67afa3882209d3ae2b44812. The reference stays as recorded; the file SHA-256 is the binding of the review."
+            ],
+            "note": "Documentation-only edit; no check was rerun (AUD-015-DOC001; AUD-018 recorded the four fields as unresolved).",
+            "unavailableCommits": {
+              "e87eb5cdbd02b41c15aa512cd32055d56d3bd760": {
+                "fields": [
+                  "/snapshot/companionSpecification/commit"
+                ],
+                "sameTreeInCurrentHistory": false,
+                "reviewedCommit": "4e7d03a1e1cbf68b407c3affd93c786884cd6ed1",
+                "lineage": [
+                  "4e7d03a1e1cbf68b407c3affd93c786884cd6ed1",
+                  "e87eb5cdbd02b41c15aa512cd32055d56d3bd760"
+                ],
+                "nearestCurrentCommit": "61033431380c7d5e8ad58f493ebc22a4ff8e69b4",
+                "nearestHasReviewedTree": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "register": [
+    {
+      "id": "AUD-001-SEC001",
+      "severity": "medium",
+      "status": "verified",
+      "title": "Operational APIs retained unnecessary secret transcripts and lacked systematic best-effort cleanup",
+      "foundIn": {
+        "auditId": "AUD-001",
+        "commit": "uncommitted source"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "AUD-001: Final source/API review"
+    },
+    {
+      "id": "AUD-001-API001",
+      "severity": "medium",
+      "status": "verified",
+      "title": "Worker-owned WASM loading conflicted with offline single-file integration",
+      "foundIn": {
+        "auditId": "AUD-001",
+        "commit": "uncommitted source"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "AUD-001: Chromium module/byte probes"
+    },
+    {
+      "id": "AUD-001-BLD001",
+      "severity": "medium",
+      "status": "verified",
+      "title": "Release and WASM crate-type integration initially failed to link cleanly",
+      "foundIn": {
+        "auditId": "AUD-001",
+        "commit": "uncommitted source"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "AUD-001: Native and WASM builds"
+    },
+    {
+      "id": "AUD-001-FUN001",
+      "severity": "low",
+      "status": "verified",
+      "title": "Required fixed-point refusal was absent",
+      "foundIn": {
+        "auditId": "AUD-001",
+        "commit": "uncommitted source"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "AUD-001: Unit and API error tests"
+    },
+    {
+      "id": "AUD-001-FUN002",
+      "severity": "medium",
+      "status": "verified",
+      "title": "Recovery required an explicit source length instead of implementing the specified automatic detection",
+      "foundIn": {
+        "auditId": "AUD-001",
+        "commit": "uncommitted source"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "AUD-001: Fast classifier, WASM library, and JavaScript checks"
+    },
+    {
+      "id": "AUD-001-API002",
+      "severity": "low",
+      "status": "verified",
+      "title": "Argon2 work-area allocation could abort instead of returning a typed error",
+      "foundIn": {
+        "auditId": "AUD-001",
+        "commit": "uncommitted source"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "AUD-001: Fallible allocation path; real OOM not induced"
+    },
+    {
+      "id": "AUD-001-DOC001",
+      "severity": "low",
+      "status": "verified",
+      "title": "Worker termination documentation overstated zeroization guarantees",
+      "foundIn": {
+        "auditId": "AUD-001",
+        "commit": "uncommitted source"
+      },
+      "fixCommits": [],
+      "verificationCommit": null,
+      "evidence": "AUD-001: Documentation review"
+    },
+    {
+      "id": "AUD-002-API001",
+      "severity": "low",
+      "status": "verified",
+      "title": "Worker and WASM adapters wrap pim values of 2^32 and above instead of rejecting them",
+      "foundIn": {
+        "auditId": "AUD-002",
+        "commit": "5ac08b2812a6519831b1981c101a24340c7bb11a"
+      },
+      "fixCommits": [
+        "dad721673a7a4a44eb31b59c165a92a6dd938c71"
+      ],
+      "verificationCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+      "evidence": "AUD-002: Rebuilt WASM Node probes reject oversized and fractional PIM values and wrapped source lengths; Worker-client boundary test passed."
+    },
+    {
+      "id": "AUD-002-BLD001",
+      "severity": "low",
+      "status": "verified",
+      "title": "Browser operational exports have no automated runtime check; local build is stale",
+      "foundIn": {
+        "auditId": "AUD-002",
+        "commit": "5ac08b2812a6519831b1981c101a24340c7bb11a"
+      },
+      "fixCommits": [
+        "dad721673a7a4a44eb31b59c165a92a6dd938c71"
+      ],
+      "verificationCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+      "evidence": "AUD-002: GitHub CI run 35757633265 rebuilt WASM and passed the published-vector encryptJson/decryptAutoJson round trip."
+    },
+    {
+      "id": "AUD-002-DOC001",
+      "severity": "low",
+      "status": "verified",
+      "title": "Security-reporting channel named in SECURITY.md is not enabled; specification unlinked",
+      "foundIn": {
+        "auditId": "AUD-002",
+        "commit": "5ac08b2812a6519831b1981c101a24340c7bb11a"
+      },
+      "fixCommits": [
+        "dad721673a7a4a44eb31b59c165a92a6dd938c71"
+      ],
+      "verificationCommit": "dad721673a7a4a44eb31b59c165a92a6dd938c71",
+      "evidence": "AUD-002: GitHub API returned enabled true for both repositories; existing specification links were rechecked."
+    }
+  ]
+}

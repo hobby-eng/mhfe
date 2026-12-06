@@ -1,6 +1,6 @@
 # AUD-004 reproduction harnesses
 
-These scripts accompany [AUD-004](../audit-04-2026-10-01.md), reviewing MHFE
+These scripts accompany [AUD-004](../0.4.0.md#aud-004), reviewing MHFE
 `da417285ba94ff1ff2fec552dce8669e88b4323e` against released suite 3. They
 exercise only public fixtures or synthetic data. They do not replay full-cost
 Argon2 vectors. None accepts private wallet data.
