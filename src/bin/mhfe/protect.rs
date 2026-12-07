@@ -84,7 +84,7 @@ const SANITIZER: &str = "MHFE_TEST_SANITIZER";
 /// refuse later (terminal.rs).
 pub(crate) fn enter() {
     REPORT.get_or_init(|| {
-        let kept = close_inherited();
+        let closed = close_inherited();
         // Taken before the isolation, which refuses the program that holds it on Linux; its pipe is
         // one of the process's own descriptors then.
         let awake = AWAKE
@@ -97,21 +97,30 @@ pub(crate) fn enter() {
             .flatten();
         SCREEN_PREPARED.store(screen.is_some(), Ordering::Relaxed);
         let report = Isolation::enter_with(options());
-        let expected: Vec<i32> = [0, 1, 2]
-            .into_iter()
-            .chain(kept)
-            .chain(screen)
-            .chain(awake)
-            .collect();
-        INHERITED_CLOSED.store(only(&expected), Ordering::Relaxed);
+        // Closed as read back; on Unix, after the isolation, also nothing open but the process's
+        // own descriptors (see `only`).
+        let inherited_closed = match closed {
+            Ok(kept) if cfg!(unix) => {
+                let expected: Vec<i32> = [0, 1, 2]
+                    .into_iter()
+                    .chain(kept)
+                    .chain(screen)
+                    .chain(awake)
+                    .collect();
+                only(&expected)
+            }
+            Ok(_) => true,
+            Err(_) => false,
+        };
+        INHERITED_CLOSED.store(inherited_closed, Ordering::Relaxed);
         report
     });
 }
 
 /// Whether secret-protection-core's census of the process finds no descriptor open but `expected`
 /// and no shared memory it can write: the check to make after isolation, as no new channel can open
-/// then. The check at start relies on it on Unix only: on Windows the census also lists the
-/// handles a process opens for itself.
+/// then. Unix only: on Windows the census also lists the handles a process opens for itself, and
+/// what holds there is that `close_inherited` read its table back.
 fn only(expected: &[i32]) -> bool {
     secret_protection_core::open_channels().is_ok_and(|channels| channels.only(expected).is_ok())
 }
@@ -119,13 +128,13 @@ fn only(expected: &[i32]) -> bool {
 /// Closes every descriptor above standard input, output and error through secret-protection-core:
 /// one the starting program left open, such as a socket, a pipe or a file open for writing, would
 /// stay a way out of isolation. None is kept: the tool needs none of them. On Windows the handles
-/// the process inherited but the standard ones are closed, the table read back. Returns the
-/// descriptors that stayed, which [`only`] then expects.
-fn close_inherited() -> Vec<i32> {
+/// the process inherited but the standard ones are closed. The table is read back: the descriptors
+/// that stayed, which [`only`] then expects, or the error when one stayed open or the table could
+/// not be read, which the isolation check names.
+fn close_inherited() -> Result<Vec<i32>, secret_protection_core::InheritedError> {
     // SAFETY: called first in a command's preparation (main.rs), while the process has one thread
     // and nothing in it owns a descriptor from 3 on: the tool opens its files later.
     unsafe { secret_protection_core::close_inherited(secret_protection_core::Keep::Nothing) }
-        .unwrap_or_default()
 }
 
 /// Whether a private screen can be entered as far as the isolation goes: on Unix, after [`enter`],
@@ -236,8 +245,8 @@ impl IsolationCheck {
                 "threads started before it are left out",
             ),
             (
-                !cfg!(unix) || inherited_closed,
-                "files and connections it was started with stay open",
+                inherited_closed,
+                "files and connections it was started with may stay open",
             ),
             // What `options` asks for on this system and did not get.
             (
@@ -526,13 +535,10 @@ mod tests {
             warning("threads started before it are left out")
         );
         isolation.whole_process = true;
+        // Inherited handles that could not be read back closed are named on every system.
         assert_eq!(
             IsolationCheck::outcome(isolation, false, false),
-            if cfg!(unix) {
-                warning("files and connections it was started with stay open")
-            } else {
-                ComponentOutcome::Passed
-            }
+            warning("files and connections it was started with may stay open")
         );
         // An option asked for on this system that did not take effect is named.
         isolation.file_locks_refused = false;

@@ -242,8 +242,10 @@ These restrictions do not contain an administrator, root, `CAP_SYS_PTRACE` or a 
 was started under, apart from the direct secret-memory reads described above. A command closes
 every descriptor above standard input, output and error before isolation, on Windows every handle
 it inherited but the standard ones, through secret-protection-core's `close_inherited`, which reads
-the table back, and then opens only the terminal of its private screen. On Linux and macOS the
-check at start warns if any other stays open. Redirected input or output stays usable.
+the table back, and then opens only the terminal of its private screen and, on Linux, the pipe to
+the program that keeps the system awake ([swap and hibernation](#swap-and-hibernation)). The
+check at start warns where the table did not read back closed, and on Linux and macOS also if any
+other descriptor stays open after isolation. Redirected input or output stays usable.
 
 The terminal stays a way out. Terminals that support OSC 52 copy text written to them to the
 clipboard. A command gives up its controlling terminal on Linux and macOS, so it cannot type text
