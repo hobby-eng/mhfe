@@ -50,7 +50,6 @@ use crate::raw_io;
 use crate::typed_line::{self, Hints, LineScreen};
 
 // For the start menu, around a command that may die with the terminal switched (menu.rs).
-pub(crate) use platform::{current as terminal_settings, restore as restore_terminal};
 
 /// Held while a typed line or a secret is drawn, and by the Ctrl+C handler until the tool has
 /// ended: nothing of either is drawn after the private screen is left.
@@ -278,7 +277,7 @@ fn switching_at_end() -> Option<Switching> {
     }
 }
 
-fn terminal_error(action: &str, error: &io::Error) -> Failure {
+pub(crate) fn terminal_error(action: &str, error: &io::Error) -> Failure {
     Failure::from(io::Error::new(
         error.kind(),
         format!("could not {action} the terminal: {error}"),
@@ -350,25 +349,27 @@ pub(crate) fn columns_or_usual() -> usize {
     columns().unwrap_or(80).max(1)
 }
 
-/// The width of the terminal on standard error, in columns, or `None` when it cannot be read.
+/// The width of the terminal on standard error, in columns, or `None` when it cannot be read
+/// (secret-protection-core's `terminal_size`, which falls back on the other standard streams).
 pub(crate) fn columns() -> Option<usize> {
-    platform::size()
-        .map(|(columns, _)| columns)
+    secret_protection_core::terminal_size()
+        .map(|(columns, _)| usize::from(columns))
         .filter(|&columns| columns > 0)
 }
 
 /// The height of the terminal on standard error, in rows, or `None` when it cannot be read. A
 /// terminal may report its width and not its height, which then reads as 0.
 pub(crate) fn rows() -> Option<usize> {
-    platform::size()
-        .map(|(_, rows)| rows)
+    secret_protection_core::terminal_size()
+        .map(|(_, rows)| usize::from(rows))
         .filter(|&rows| rows > 0)
 }
 
 /// Whether the terminal on standard error carries out control sequences such as the switch to the
-/// alternate screen; on Windows the console is asked to do so first.
+/// alternate screen: on Unix one whose TERM is set and not "dumb"; on Windows the console is asked
+/// to do so first (secret-protection-core's `terminal_acts_on_sequences`).
 pub(crate) fn control_sequences() -> bool {
-    platform::control_sequences()
+    secret_protection_core::terminal_acts_on_sequences()
 }
 
 /// How long a lone Escape waits for the rest of an escape sequence. A terminal sends an arrow
@@ -786,166 +787,6 @@ fn last_cell(line: &[u8], entries: &[Entry]) -> Vec<(usize, usize)> {
     cell
 }
 
-#[cfg(unix)]
-#[allow(
-    unsafe_code,
-    reason = "reading and setting the terminal's settings and size needs the operating system's \
-              terminal calls, which Rust offers only through unsafe foreign functions"
-)]
-mod platform {
-    use std::io;
-    use std::mem::MaybeUninit;
-
-    use super::terminal_error;
-    use crate::exit::Failure;
-
-    pub(crate) type Settings = libc::termios;
-
-    /// The settings of the terminal on standard input, which the start menu keeps around a
-    /// command that may end with the terminal switched.
-    pub(crate) fn current() -> Result<Settings, Failure> {
-        current_on(libc::STDIN_FILENO)
-    }
-
-    /// The settings of the terminal on `descriptor`.
-    pub(super) fn current_on(descriptor: libc::c_int) -> Result<Settings, Failure> {
-        let mut settings = MaybeUninit::<libc::termios>::uninit();
-        // SAFETY: tcgetattr fills the whole structure when it returns 0.
-        if unsafe { libc::tcgetattr(descriptor, settings.as_mut_ptr()) } != 0 {
-            return Err(terminal_error(
-                "read the settings of",
-                &io::Error::last_os_error(),
-            ));
-        }
-        // SAFETY: initialised by the successful tcgetattr above.
-        Ok(unsafe { settings.assume_init() })
-    }
-
-    /// A Unix terminal carries out control sequences as they come.
-    pub(super) fn control_sequences() -> bool {
-        true
-    }
-
-    /// The columns and rows of the terminal on standard error, 0 for one it does not report.
-    pub(super) fn size() -> Option<(usize, usize)> {
-        let mut size = MaybeUninit::<libc::winsize>::zeroed();
-        // SAFETY: TIOCGWINSZ fills the winsize when it returns 0; it was zeroed before.
-        let read = unsafe { libc::ioctl(libc::STDERR_FILENO, libc::TIOCGWINSZ, size.as_mut_ptr()) };
-        // SAFETY: all zero bytes are a valid winsize, and a successful call filled it.
-        let size = unsafe { size.assume_init() };
-        (read == 0).then_some((usize::from(size.ws_col), usize::from(size.ws_row)))
-    }
-
-    /// Puts back `original` after a command of the start menu that ended without doing so, and
-    /// discards what was typed and not read: the rest of a paste must not reach the next answer or,
-    /// once the tool ends, the shell. A key that arrives after the input is dropped goes to the
-    /// next reader (see [`restore_on`]).
-    pub(crate) fn restore(original: &Settings) {
-        restore_on(libc::STDIN_FILENO, original);
-    }
-
-    /// [`restore`] for the terminal on `descriptor`, as secret-protection-core restores its own:
-    /// the input waiting is dropped, then the settings are set at once, each again when a signal
-    /// cut it short. TCSAFLUSH would do both, but it first waits until all output is sent, which a
-    /// terminal whose output is stopped never does, and Ctrl+C would wait with it
-    /// (AUD-051-SEC002). A key typed between the two calls goes to the next reader. A failure
-    /// cannot be reported usefully here; the shell restores the terminal when the tool ends.
-    pub(super) fn restore_on(descriptor: libc::c_int, original: &Settings) {
-        loop {
-            // SAFETY: tcflush takes a descriptor and a constant, and touches no memory of this
-            // process.
-            let flushed = unsafe { libc::tcflush(descriptor, libc::TCIFLUSH) };
-            if flushed == 0 || !interrupted() {
-                break;
-            }
-        }
-        loop {
-            // SAFETY: the settings read from this terminal before, which live for the call.
-            let set = unsafe { libc::tcsetattr(descriptor, libc::TCSANOW, original) };
-            if set == 0 || !interrupted() {
-                break;
-            }
-        }
-    }
-
-    /// Whether the call that just failed was cut short by a signal.
-    fn interrupted() -> bool {
-        io::Error::last_os_error().kind() == io::ErrorKind::Interrupted
-    }
-}
-#[cfg(windows)]
-#[allow(
-    unsafe_code,
-    reason = "reading and setting the console's modes and size needs the operating system's \
-              console calls, which Rust offers only through unsafe foreign functions"
-)]
-mod platform {
-    use std::io;
-
-    use windows_sys::Win32::System::Console::{
-        FlushConsoleInputBuffer, GetConsoleMode, GetConsoleScreenBufferInfo, GetStdHandle,
-        SetConsoleMode, CONSOLE_MODE, CONSOLE_SCREEN_BUFFER_INFO,
-        ENABLE_VIRTUAL_TERMINAL_PROCESSING, STD_ERROR_HANDLE, STD_INPUT_HANDLE,
-    };
-
-    use super::terminal_error;
-    use crate::exit::Failure;
-
-    pub(crate) type Settings = CONSOLE_MODE;
-
-    /// The mode of the console's input, which the start menu keeps around a command that may end
-    /// with the console switched.
-    pub(crate) fn current() -> Result<Settings, Failure> {
-        let mut mode: CONSOLE_MODE = 0;
-        // SAFETY: a plain console call on the standard input handle.
-        if unsafe { GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mut mode) } == 0 {
-            return Err(terminal_error(
-                "read the settings of",
-                &io::Error::last_os_error(),
-            ));
-        }
-        Ok(mode)
-    }
-
-    /// Asks the console to carry out the VT control sequences written to standard error, such as
-    /// switching to the alternate screen and the menu's cursor moves; whether it agreed. The mode
-    /// stays on, as for any program that writes colours.
-    pub(super) fn control_sequences() -> bool {
-        // SAFETY: plain console calls on the standard error handle.
-        unsafe {
-            let output = GetStdHandle(STD_ERROR_HANDLE);
-            let mut mode: CONSOLE_MODE = 0;
-            GetConsoleMode(output, &mut mode) != 0
-                && SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0
-        }
-    }
-
-    /// The columns and rows of the console window that standard error writes to, 0 for a side
-    /// it gives no size.
-    pub(super) fn size() -> Option<(usize, usize)> {
-        let mut info = CONSOLE_SCREEN_BUFFER_INFO::default();
-        // SAFETY: a plain console call that fills `info`.
-        let read = unsafe { GetConsoleScreenBufferInfo(GetStdHandle(STD_ERROR_HANDLE), &mut info) };
-        let side = |from: i16, to: i16| usize::try_from(i32::from(to) - i32::from(from) + 1);
-        (read != 0).then(|| {
-            (
-                side(info.srWindow.Left, info.srWindow.Right).unwrap_or(0),
-                side(info.srWindow.Top, info.srWindow.Bottom).unwrap_or(0),
-            )
-        })
-    }
-
-    /// Restores `original` and discards what was typed and not read, as on Unix.
-    pub(crate) fn restore(original: &Settings) {
-        // SAFETY: the mode read from this console before, and plain console calls.
-        unsafe {
-            let input = GetStdHandle(STD_INPUT_HANDLE);
-            SetConsoleMode(input, *original);
-            FlushConsoleInputBuffer(input);
-        }
-    }
-}
-
 /// Whether a typed character stays off the screen: a control character, which a terminal would
 /// carry out, and an invisible formatting character, such as U+202E, which turns the text after it
 /// around (bidirectional controls, zero-width characters, the byte order mark, the soft hyphen,
@@ -1067,7 +908,7 @@ mod tests {
         let pty = Pty::open();
         // Without echo, which nobody here reads: a restore waits for the terminal's output to be
         // read on macOS.
-        let mut quiet = platform::current_on(pty.follower).unwrap();
+        let mut quiet = settings_of(pty.follower);
         quiet.c_lflag &= !(libc::ECHO | libc::ECHONL);
         // SAFETY: a valid termios for this terminal.
         let set = unsafe { libc::tcsetattr(pty.follower, libc::TCSANOW, &quiet) };
@@ -1132,10 +973,21 @@ mod tests {
         assert!(report.contains("1 passed"), "{case}: {report}");
     }
 
+    /// The settings of the terminal on `descriptor`.
+    #[cfg(unix)]
+    fn settings_of(descriptor: libc::c_int) -> libc::termios {
+        let mut settings = std::mem::MaybeUninit::<libc::termios>::uninit();
+        // SAFETY: tcgetattr fills the whole structure when it returns 0, which is checked.
+        let read = unsafe { libc::tcgetattr(descriptor, settings.as_mut_ptr()) };
+        assert_eq!(read, 0);
+        // SAFETY: initialised by the successful tcgetattr above.
+        unsafe { settings.assume_init() }
+    }
+
     /// What waits unread on the terminal of `follower`, taken without waiting.
     #[cfg(unix)]
     fn left_on_terminal(follower: libc::c_int) -> Vec<u8> {
-        let mut settings = platform::current_on(follower).unwrap();
+        let mut settings = settings_of(follower);
         settings.c_lflag &= !libc::ICANON;
         settings.c_cc[libc::VMIN] = 0;
         settings.c_cc[libc::VTIME] = 0;
@@ -1193,43 +1045,6 @@ mod tests {
         drop(held);
         // Without a terminal under the tests the switch is refused, once it may run.
         opening.join().unwrap();
-    }
-
-    /// A restore drops what was typed and not read and sets the settings at once, without waiting
-    /// for output that nobody reads, as TCSAFLUSH waits on macOS: Ctrl+C would wait with it
-    /// (AUD-051-SEC002).
-    #[cfg(unix)]
-    #[test]
-    fn a_restore_does_not_wait_for_output_nobody_reads() {
-        let pty = Pty::open();
-        let original = platform::current_on(pty.follower).unwrap();
-        let mut hidden = original;
-        hidden.c_lflag &= !(libc::ECHO | libc::ICANON | libc::IEXTEN);
-        // SAFETY: a valid termios for this terminal.
-        let set = unsafe { libc::tcsetattr(pty.follower, libc::TCSANOW, &hidden) };
-        assert_eq!(set, 0);
-        for (descriptor, bytes) in [
-            (pty.follower, &[b'x'; 64][..]),
-            (pty.leader, b"rest of a paste"),
-        ] {
-            // SAFETY: the bytes are valid for reads of their length.
-            let written = unsafe { libc::write(descriptor, bytes.as_ptr().cast(), bytes.len()) };
-            assert_eq!(usize::try_from(written).unwrap(), bytes.len());
-        }
-        let follower = pty.follower;
-        let (restored, restores) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            platform::restore_on(follower, &original);
-            let _ = restored.send(());
-        });
-        let waited = restores.recv_timeout(Duration::from_secs(10)).is_err();
-        assert!(!waited, "the restore waited for the output");
-        // PENDIN is the terminal's own state, which macOS sets when line editing comes back on.
-        let settings =
-            |settings: &platform::Settings| (settings.c_lflag & !libc::PENDIN, settings.c_iflag);
-        let now = platform::current_on(pty.follower).unwrap();
-        assert_eq!(settings(&now), settings(&original));
-        assert_eq!(left_on_terminal(pty.follower), b"", "the typed rest stayed");
     }
 
     #[test]

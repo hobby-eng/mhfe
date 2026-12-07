@@ -289,7 +289,8 @@ const HANDLER_DELAY: Duration = Duration::from_millis(50);
 /// silently, as the command has said so: exit codes cannot tell it from q in a list, which ends the
 /// command alone.
 fn run_command(arguments: &[OsString]) -> Result<i32, Failure> {
-    let settings = hidden_input::terminal_settings()?;
+    let settings = secret_protection_core::TerminalState::save()
+        .map_err(|error| hidden_input::terminal_error("read the settings of", &error))?;
     let mut command = this_program()?.args(arguments).spawn()?;
     COMMAND.store(command.id(), Ordering::SeqCst);
     // Ctrl+C reached this process too, but on a busy computer its handler, on a thread of its own,
@@ -301,7 +302,9 @@ fn run_command(arguments: &[OsString]) -> Result<i32, Failure> {
     let ended = command.wait();
     let code = ended?.code().filter(|code| exit::is_own(*code));
     if code.is_none() {
-        hidden_input::restore_terminal(&settings);
+        // A failure cannot be reported usefully here; the shell restores the terminal when the
+        // tool ends.
+        let _ = settings.restore();
         terminal::leave_screen_of_killed_command();
     }
     if stopped {

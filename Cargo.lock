@@ -659,7 +659,6 @@ dependencies = [
  "sha3",
  "unicode-normalization",
  "wasm-bindgen",
- "windows-sys 0.61.2",
  "zeroize",
 ]
 
