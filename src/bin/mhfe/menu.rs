@@ -17,8 +17,7 @@
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::process::Command;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anstream::eprintln;
 use clap::CommandFactory;
@@ -31,7 +30,7 @@ use crate::made_password::PasswordKind;
 use crate::readme;
 use crate::settings::Operation;
 use crate::style;
-use crate::{protect, self_test, serve, show_failure, startup, terminal, Cli};
+use crate::{self_test, serve, show_failure, startup, terminal, Cli};
 
 /// What an entry does when it is chosen.
 enum Action {
@@ -273,78 +272,117 @@ fn run_shown(arguments: &[OsString]) {
     }
 }
 
-/// The process of the command that the menu waits for, or one of the two values below.
-static COMMAND: AtomicU32 = AtomicU32::new(NO_COMMAND);
-/// The menu waits for no command.
-const NO_COMMAND: u32 = 0;
-/// In place of the process: what ends the tool came while the command ran. No process has this
-/// number.
-const COMMAND_STOPPED: u32 = u32::MAX;
-/// How long [`run_command`] gives that handler after a command has ended; a person does not see it.
-const HANDLER_DELAY: Duration = Duration::from_millis(50);
+/// Whether the menu runs a command, from its start until [`run_command`] has decided what follows.
+static RUNNING: AtomicBool = AtomicBool::new(false);
 
 /// Runs `mhfe` with `arguments` as a process of its own on this terminal and returns its exit code,
-/// once it has shown what it had to show. A command that crashed or was killed could not put the
-/// terminal back or leave its screen, so that is done here. A stop of the whole tool ends it here,
-/// silently, as the command has said so: exit codes cannot tell it from q in a list, which ends the
-/// command alone.
+/// once it has shown what it had to show ([`run_waited`]). A command that crashed or was killed
+/// could not put the terminal back or leave its screen, so that is done here. A stop of the whole
+/// tool ends it here, silently, as the command has said so: exit codes cannot tell it from q in a
+/// list, which ends the command alone.
 fn run_command(arguments: &[OsString]) -> Result<i32, Failure> {
     let settings = secret_protection_core::TerminalState::save()
         .map_err(|error| hidden_input::terminal_error("read the settings of", &error))?;
-    let mut command = this_program()?.args(arguments).spawn()?;
-    COMMAND.store(command.id(), Ordering::SeqCst);
-    // Ctrl+C reached this process too, but on a busy computer its handler, on a thread of its own,
-    // can come after the end of the command that it stopped. Until the command is reaped its
-    // number stays its own, so the handler cannot pass a stop on to a process that took it.
-    protect::wait_unreaped(command.id());
-    std::thread::sleep(HANDLER_DELAY);
-    let stopped = COMMAND.swap(NO_COMMAND, Ordering::SeqCst) == COMMAND_STOPPED;
-    let ended = command.wait();
-    let code = ended?.code().filter(|code| exit::is_own(*code));
+    let mut command = this_program()?;
+    command.args(arguments);
+    RUNNING.store(true, Ordering::SeqCst);
+    let ended = run_waited(&mut command);
+    let code = ended
+        .as_ref()
+        .ok()
+        .and_then(|code| *code)
+        .filter(|code| exit::is_own(*code));
+    // Put back unless the command ended by itself, also after an error, which can come after the
+    // command ran. A failure cannot be reported usefully here; the shell restores the terminal
+    // when the tool ends.
     if code.is_none() {
-        // A failure cannot be reported usefully here; the shell restores the terminal when the
-        // tool ends.
         let _ = settings.restore();
         terminal::leave_screen_of_killed_command();
     }
-    if stopped {
+    // A stop from here on is the menu's own, which the handler ends, saying so. One that came
+    // before, which went on to the command and which it said, ends the menu silently: looked at
+    // after the handover, so that none is lost between the two.
+    RUNNING.store(false, Ordering::SeqCst);
+    if secret_protection_core::stop_signal().is_some() {
+        // An error is still shown: a command that could not be ended may run on.
+        if let Err(error) = ended {
+            show_failure(&error.into());
+        }
         std::process::exit(exit::CANCELLED);
     }
+    ended?;
     code.ok_or_else(|| Failure::internal("The command crashed or was killed."))
 }
 
-/// This program, to start a command of the menu. On Linux it is the file this process runs, so
-/// that a file renamed, moved or replaced at its path meanwhile does not run in its place; other
-/// systems start the program at its path.
-fn this_program() -> io::Result<Command> {
-    #[cfg(target_os = "linux")]
-    {
-        use std::os::unix::process::CommandExt;
-        let mut command = Command::new("/proc/self/exe");
-        // The name it was started by, as in its help.
-        command.arg0(std::env::args_os().next().unwrap_or_else(|| "mhfe".into()));
-        Ok(command)
+/// Starts the command and waits for it: its exit code, or `None` where the system ended it, so that
+/// it cleaned up nothing. secret-protection-core's `run_passing_stop_signals` passes on to it the
+/// stop signals that reach the menu alone, and reaps it only once they stop going to it, so that
+/// its number reaches no other process.
+#[cfg(not(windows))]
+fn run_waited(command: &mut Command) -> io::Result<Option<i32>> {
+    secret_protection_core::run_passing_stop_signals(command)
+        .map(|ended| (!ended.killed()).then_some(ended.code()))
+}
+
+/// On Windows Ctrl+C reaches the command by itself only once it runs on the console; one that came
+/// before reached the menu alone, which leaves it to the command. So no command starts after a
+/// stop, which ends the menu as its own. One still running [`STOP_GRACE`] after a stop, or once
+/// waiting for it fails, is not left on the console: the system is asked to end it and it is
+/// waited for, `None` then, as for a crash, and an error of either says that it may run on. The
+/// event is not sent to the console again, which would reach every program on it.
+#[cfg(windows)]
+fn run_waited(command: &mut Command) -> io::Result<Option<i32>> {
+    use std::time::{Duration, Instant};
+    if secret_protection_core::stop_signal().is_some() {
+        // Nothing started, and the screen is the menu's: ended as the handler ends it.
+        RUNNING.store(false, Ordering::SeqCst);
+        terminal::exit_cancelled();
     }
-    #[cfg(not(target_os = "linux"))]
-    {
-        Ok(Command::new(std::env::current_exe()?))
+    let mut child = command.spawn()?;
+    let mut stopped = None;
+    loop {
+        let waited = child.try_wait();
+        let too_late = secret_protection_core::stop_signal()
+            .is_some_and(|_| stopped.get_or_insert_with(Instant::now).elapsed() >= STOP_GRACE);
+        match waited {
+            // A crash's status, an NTSTATUS, is negative.
+            Ok(Some(status)) => return Ok(status.code().filter(|code| *code >= 0)),
+            Ok(None) if !too_late => std::thread::sleep(Duration::from_millis(50)),
+            _ => {
+                let ended = child.kill().and_then(|()| child.wait()).map_err(|error| {
+                    io::Error::other(format!("the command could not be ended: {error}"))
+                });
+                return waited.and(ended).map(|_| None);
+            }
+        }
     }
 }
 
-/// For the handler of Ctrl+C and of the signals that end the tool like it: whether a command runs,
-/// which then stops by itself, and [`run_command`] ends the tool after it. Ctrl+C reaches the
-/// command from the terminal; SIGTERM reaches the menu alone, and the handler cannot tell them
-/// apart. A signal later than [`HANDLER_DELAY`] after the command's end shows a second "Cancelled".
-pub(crate) fn pass_on_stop() -> bool {
-    let running = |process| (process != NO_COMMAND).then_some(COMMAND_STOPPED);
-    match COMMAND.try_update(Ordering::SeqCst, Ordering::SeqCst, running) {
-        Err(_) => false,
-        Ok(COMMAND_STOPPED) => true,
-        Ok(process) => {
-            protect::pass_on_termination(process);
-            true
-        }
+/// How long a command of the menu has to end by itself after a stop before the system is asked to
+/// end it, as one that Ctrl+C reached does at once.
+#[cfg(windows)]
+const STOP_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// This program, to start a command of the menu: secret-protection-core's `own_program`, on Linux
+/// the file this process runs, so that a file renamed, moved or replaced at its path meanwhile
+/// does not run in its place.
+fn this_program() -> io::Result<Command> {
+    #[allow(unused_mut, reason = "only Unix names the program as it was started")]
+    let mut command = Command::new(secret_protection_core::own_program()?);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // The name it was started by, as in its help.
+        command.arg0(std::env::args_os().next().unwrap_or_else(|| "mhfe".into()));
     }
+    Ok(command)
+}
+
+/// For the handler of Ctrl+C and of the signals that end the tool like it: whether a command runs,
+/// to which secret-protection-core passes them on and which then stops by itself; [`run_command`]
+/// ends the tool after it.
+pub(crate) fn runs_a_command() -> bool {
+    RUNNING.load(Ordering::SeqCst)
 }
 
 /// Asks which kind of password to make and runs `mhfe password --repeat`, which makes it again on

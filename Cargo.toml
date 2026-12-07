@@ -57,19 +57,11 @@ clap = { version = "=4.6.10", features = ["derive"] }
 # Randomness for `mhfe password`, straight from the operating system.
 getrandom = "=0.4.3"
 
-# The signals and limits of protect.rs, and the browser's session of its own in `mhfe serve`.
+# The limits of protect.rs and the browser's session of its own in `mhfe serve`.
 # secret-protection-core reads the hidden input, the terminal's size and settings and the free
-# memory.
+# memory, and takes the stop signals, as it takes the console's events on Windows.
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.191"
-
-# Ctrl+C stops the tool at once, also inside an Argon2 round: ctrlc's console handler takes
-# Ctrl+C, Ctrl+Break and the console's close alike and ends the tool through the same handler,
-# which restores the console first (AUD-015-SEC004). On Unix the tool handles the signals itself
-# (protect.rs). secret-protection-core reads the hidden input, the console's size and modes and the
-# free memory.
-[target.'cfg(windows)'.dependencies]
-ctrlc = "=3.5.3"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { version = "=0.2.130", optional = true }

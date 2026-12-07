@@ -415,25 +415,36 @@ pub(crate) fn set_unverified_container_shown(shown: bool) {
 /// discards all of the tool's memory, including the Argon2 work area and every secret. If a hidden
 /// prompt has switched the echo off, the terminal is restored first, and a private screen is left.
 /// Ctrl+\, Ctrl+Z, a closed terminal (SIGHUP) and SIGTERM end it the same way, so that none leaves
-/// a secret on the screen (AUD-015-SEC004). While a command of the start menu runs, that command
-/// stops in this way and says so, not the menu.
+/// a secret on the screen (AUD-015-SEC004); on Windows Ctrl+C, Ctrl+Break and the console's
+/// closing. secret-protection-core's handlers take them, restarting the calls they cut short, put
+/// the terminal back and stop a private screen's writes, and its thread then ends the tool here.
+/// While a command of the start menu runs, the signals go on to that command, which stops in this
+/// way and says so, and the menu ends silently after it (menu::run_command).
 pub(crate) fn stop_on_ctrl_c() {
-    let handler = || {
-        if !menu::pass_on_stop() {
+    // The thread that ends the tool waits before any handler is in place, so that no signal the
+    // handlers take goes without it; without that thread the handlers stay out, and the system's
+    // default ends the tool.
+    let woken = secret_protection_core::on_stop_signal(|_| {
+        if !menu::runs_a_command() {
             exit_cancelled();
         }
-    };
-    #[cfg(unix)]
-    let handled = protect::on_stop_signals(handler);
-    #[cfg(not(unix))]
-    let handled = ctrlc::set_handler(handler).is_ok();
-    if !handled {
-        // Without the handler the default Ctrl+C behaviour still ends the tool at once.
-        style::hint("Note: Ctrl+C will end the tool without a message.");
-        return;
+    });
+    let installed = woken.is_ok()
+        && secret_protection_core::StopHandling::new()
+            .suspend(secret_protection_core::Suspend::AsInterrupt)
+            .restart_calls()
+            .install()
+            .is_ok();
+    if !installed {
+        // Where a handler did not take, the system's default may end or stop the tool at once.
+        style::hint(
+            "Note: Ctrl+C, Ctrl+\\ or Ctrl+Z may end the tool without a message, or leave a secret \
+             on the screen.",
+        );
     }
-    if !protect::interrupt_on_quit_and_suspend() {
-        style::hint("Note: Ctrl+\\ or Ctrl+Z may leave a secret on the screen; use Ctrl+C.");
+    // A stop the handlers took while they were being set ends the tool here at the latest.
+    if secret_protection_core::stop_signal().is_some() && !menu::runs_a_command() {
+        exit_cancelled();
     }
 }
 

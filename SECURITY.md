@@ -263,16 +263,15 @@ describe the engine's cleanup and platform limits. Browser builds use the unchan
 implementation](vendor/phc-winner-argon2.md), compiled with Emscripten. MHFE's separate
 `src/engine/argon2_browser.c` clears the stack used by that reference code.
 
-The library denies unsafe Rust except for the free-memory queries in `src/engine/ffi.rs` on
-macOS and Windows. The command-line tool allows it in three operating-system adapters; the
-terminal's switching, the private screen, standard input, closing inherited descriptors and the
-swap checks are secret-protection-core's:
+The library forbids unsafe Rust: secret-protection-core makes its operating-system calls, the free
+memory among them. The command-line tool allows it in two operating-system adapters; the terminal's
+size, settings and switching, the private screen, standard input, the stop signals, the menu's
+commands, closing inherited descriptors and the swap checks are secret-protection-core's:
 
-| Module                         | Calls it owns                                                                                                                                |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/bin/mhfe/protect.rs`      | Signal routing, ending a menu child, locked-memory limits, the call that closes inherited descriptors, whether the process leads its session |
-| `src/bin/mhfe/hidden_input.rs` | The terminal's size, its settings around a menu command, and the Windows console's control sequences                                         |
-| `src/bin/mhfe/serve.rs`        | Starting the browser opener in a session of its own (`setsid`)                                                                               |
+| Module                    | Calls it owns                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| `src/bin/mhfe/protect.rs` | The call that closes inherited descriptors, whether the process leads its session |
+| `src/bin/mhfe/serve.rs`   | Starting the browser opener in a session of its own (`setsid`)                    |
 
 ## Containers of the same length
 

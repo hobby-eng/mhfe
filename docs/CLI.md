@@ -399,8 +399,12 @@ they cannot answer it.
 
 Handled cancellation restores terminal settings and leaves the private screen. A standalone
 cancelled command exits with 130. From the menu, Escape, q or Ctrl+D returns to the menu; Ctrl+C
-ends the command and menu. Each command runs as a separate process. After a crash or kill, the
-menu restores the terminal and reports that the command crashed or was killed.
+ends the command and menu; on Windows the menu asks the system to end a command still running two
+seconds after Ctrl+C, as one that was just starting then, and says so if it cannot. Each command
+runs as a separate process. After a crash or kill, the menu restores the terminal and reports that
+the command crashed or was killed. On Linux and macOS a command of the menu stopped from outside, as
+by SIGSTOP, stops the menu with it, as one job, so that the shell takes the terminal back; `fg`
+continues both.
 
 BIP39 words accept case differences and four-letter prefixes. Tab completes them and Ctrl+W removes
 the last word. Passwords preserve case, spaces and other characters for validation; controls such

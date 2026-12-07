@@ -1,13 +1,10 @@
 //! What the tool does around mhfe-core's isolation, which keeps secrets inside this process and the
 //! process offline:
 //!
-//! - [`enter`] closes the descriptors the process was started with, opens the terminal of the
-//!   private screen, applies that isolation and keeps what it read back, which [`CoreDumpCheck`]
-//!   and [`IsolationCheck`] report as parts of the checks at start (startup.rs) and of
-//!   `mhfe self-test`;
-//! - on Unix, Ctrl+C, SIGTERM and a closed terminal (SIGHUP) run the tool's stop handler on a
-//!   thread of its own, and Ctrl+\ and Ctrl+Z end the tool as Ctrl+C does, so that no key leaves a
-//!   secret on the screen;
+//! - [`enter`] closes the descriptors the process was started with, on Windows the handles it
+//!   inherited, opens the terminal of the private screen, applies that isolation and keeps what it
+//!   read back, which [`CoreDumpCheck`] and [`IsolationCheck`] report as parts of the checks at
+//!   start (startup.rs) and of `mhfe self-test`;
 //! - a scope without swap, or a question when swap could write memory to a disk without
 //!   encryption, as secret-protection-core tells it. Argon2's work area is kept out of swap only
 //!   where the limit on locked memory holds all of it (src/memory.rs), and from its blocks a
@@ -15,10 +12,9 @@
 
 #![allow(
     unsafe_code,
-    reason = "sigaction, sigemptyset, raise, kill, waitid, pipe, read, write, fcntl, fstat, \
-              getrlimit, getsid, getpid and _exit are operating-system calls that Rust offers only \
-              through unsafe foreign functions, and secret-protection-core's close_inherited is \
-              unsafe"
+    reason = "getsid, getpid, and in the tests fstat and _exit, are operating-system calls that \
+              Rust offers only through unsafe foreign functions, and secret-protection-core's \
+              close_inherited is unsafe"
 )]
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -147,150 +143,6 @@ pub(crate) fn inject_report() {
     INHERITED_CLOSED.store(true, Ordering::Relaxed);
     SCREEN_PREPARED.store(true, Ordering::Relaxed);
     REPORT.get_or_init(|| report);
-}
-
-/// Ctrl+\ (SIGQUIT) and Ctrl+Z (SIGTSTP) interrupt the tool as Ctrl+C does, so that its handler
-/// (terminal::stop_on_ctrl_c) restores the terminal and leaves a private screen: by default the
-/// first would end the tool and the second stop it with a secret still on the screen
-/// (AUD-015-SEC004). A handler, unlike an ignored signal, is reset for a program the tool starts,
-/// such as the browser of `mhfe serve`. Returns whether both handlers read back as set, as every
-/// protection is read back before it is relied on.
-pub(crate) fn interrupt_on_quit_and_suspend() -> bool {
-    #[cfg(not(unix))]
-    {
-        true
-    }
-    #[cfg(unix)]
-    {
-        extern "C" fn interrupt(_signal: libc::c_int) {
-            // SAFETY: raise is async-signal-safe (POSIX.1-2008, 2.4.3); the handler of SIGINT
-            // (on_stop_signals) only writes to the pipe its thread waits on.
-            unsafe { libc::raise(libc::SIGINT) };
-        }
-        handle(&[libc::SIGQUIT, libc::SIGTSTP], interrupt)
-    }
-}
-
-/// The write end of the pipe of [`on_stop_signals`], -1 before it is made.
-#[cfg(unix)]
-static STOP_PIPE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
-
-/// Runs `stop` on a thread of its own each time SIGINT (Ctrl+C), SIGTERM or SIGHUP (a closed
-/// terminal) arrives, also inside an Argon2 round. The signal handler only writes one byte to a
-/// pipe, which is async-signal-safe (POSIX.1-2008, 2.4.3); the thread that reads it may do what
-/// `stop` needs, such as restoring the terminal and ending the tool. The thread is started after
-/// [`enter`], so it inherits the isolation. Returns whether the pipe, the thread and every handler
-/// are in place.
-#[cfg(unix)]
-pub(crate) fn on_stop_signals(stop: impl Fn() + Send + 'static) -> bool {
-    use std::sync::atomic::Ordering;
-    extern "C" fn write_byte(_signal: libc::c_int) {
-        let byte = 0u8;
-        // SAFETY: write is async-signal-safe and reads one byte of this frame; a full pipe or a
-        // closed one refuses it without blocking, and a stop is then on its way already.
-        unsafe {
-            libc::write(
-                STOP_PIPE.load(Ordering::Relaxed),
-                (&raw const byte).cast(),
-                1,
-            )
-        };
-    }
-    let mut ends = [0 as libc::c_int; 2];
-    // SAFETY: pipe writes two descriptors into the array, which lives for the call.
-    if unsafe { libc::pipe(ends.as_mut_ptr()) } != 0 {
-        return false;
-    }
-    let [read_end, write_end] = ends;
-    // SAFETY: fcntl takes integers, and both descriptors are this process's own. A program the
-    // tool starts, such as the browser of `mhfe serve`, gets neither, and a write never blocks.
-    let flags_set = unsafe {
-        libc::fcntl(read_end, libc::F_SETFD, libc::FD_CLOEXEC) == 0
-            && libc::fcntl(write_end, libc::F_SETFD, libc::FD_CLOEXEC) == 0
-            && libc::fcntl(write_end, libc::F_SETFL, libc::O_NONBLOCK) == 0
-    };
-    STOP_PIPE.store(write_end, Ordering::Relaxed);
-    let reader = std::thread::Builder::new()
-        .name("stop".to_owned())
-        .spawn(move || {
-            let mut byte = 0u8;
-            loop {
-                // SAFETY: read writes at most one byte into `byte`, which lives for the call.
-                match unsafe { libc::read(read_end, (&raw mut byte).cast(), 1) } {
-                    1 => stop(),
-                    -1 if std::io::Error::last_os_error().kind()
-                        == std::io::ErrorKind::Interrupted => {}
-                    _ => return,
-                }
-            }
-        });
-    flags_set && reader.is_ok() && handle(&[libc::SIGINT, libc::SIGTERM, libc::SIGHUP], write_byte)
-}
-
-/// Sets `handler` for each of `signals`, restarting the calls it interrupts, and returns whether
-/// every one reads back as set, as every protection is read back before it is relied on.
-#[cfg(unix)]
-fn handle(signals: &[libc::c_int], handler: extern "C" fn(libc::c_int)) -> bool {
-    let handler = handler as libc::sighandler_t;
-    let mut set = true;
-    for &signal in signals {
-        // SAFETY: a zeroed sigaction is a valid empty one; every field set below is a plain value,
-        // and sigaction reads the first structure and writes the second only during the call.
-        let in_force = unsafe {
-            let mut action: libc::sigaction = std::mem::zeroed();
-            action.sa_sigaction = handler;
-            action.sa_flags = libc::SA_RESTART;
-            libc::sigemptyset(&mut action.sa_mask);
-            let mut current: libc::sigaction = std::mem::zeroed();
-            libc::sigaction(signal, &action, std::ptr::null_mut()) == 0
-                && libc::sigaction(signal, std::ptr::null(), &mut current) == 0
-                && current.sa_sigaction == handler
-        };
-        set &= in_force;
-    }
-    set
-}
-
-/// Waits until `process`, a child of this one, has ended, and leaves it to be reaped by
-/// [`std::process::Child::wait`]: until then its number stays its own, so that
-/// [`pass_on_termination`] cannot reach another process that took that number. Windows passes
-/// nothing on.
-pub(crate) fn wait_unreaped(process: u32) {
-    #[cfg(unix)]
-    loop {
-        // SAFETY: a zeroed siginfo_t is a valid one to write into; waitid takes integers and writes
-        // that struct, which lives for the call. WNOWAIT leaves the child to be reaped.
-        let waited = unsafe {
-            let mut info: libc::siginfo_t = std::mem::zeroed();
-            libc::waitid(
-                libc::P_PID,
-                libc::id_t::from(process),
-                &mut info,
-                libc::WEXITED | libc::WNOWAIT,
-            )
-        };
-        if waited == 0 || std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted
-        {
-            break;
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = process;
-}
-
-/// Passes on to `process`, a command of the start menu, a request to end that reached the menu
-/// alone, as SIGTERM does. A console's events reach every process on it, so Windows needs nothing.
-pub(crate) fn pass_on_termination(process: u32) {
-    #[cfg(unix)]
-    // SAFETY: kill takes integers and touches no memory of this process.
-    unsafe {
-        libc::kill(process as libc::pid_t, libc::SIGTERM);
-        // A command that Ctrl+Z stopped before it set its handlers takes the signal only once it
-        // runs, and the menu would wait for it for ever: a wait does not see a stop.
-        libc::kill(process as libc::pid_t, libc::SIGCONT);
-    }
-    #[cfg(not(unix))]
-    let _ = process;
 }
 
 /// The identifier of [`CoreDumpCheck`] in a self-check report.
@@ -622,33 +474,6 @@ mod tests {
         }
     }
 
-    /// A command of the menu that has ended keeps its number until it is reaped, so a stop passed
-    /// on meanwhile cannot reach another process that took the number.
-    #[cfg(unix)]
-    #[test]
-    fn an_ended_command_keeps_its_number_until_it_is_reaped() {
-        let mut child = std::process::Command::new("/bin/sh")
-            .args(["-c", "exit 7"])
-            .spawn()
-            .unwrap();
-        wait_unreaped(child.id());
-        // SAFETY: as in wait_unreaped; WNOHANG returns at once, and si_pid reads the struct
-        // waitid wrote, 0 for a child that has not ended.
-        let ended_unreaped = unsafe {
-            let mut info: libc::siginfo_t = std::mem::zeroed();
-            libc::waitid(
-                libc::P_PID,
-                libc::id_t::from(child.id()),
-                &mut info,
-                libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
-            ) == 0
-                && info.si_pid() == child.id() as libc::pid_t
-        };
-        assert!(ended_unreaped, "the command has ended and is not reaped");
-        assert_eq!(child.wait().unwrap().code(), Some(7));
-    }
-
-    /// What the system refused is named in a warning, and the command goes on.
     #[test]
     fn the_isolation_check_warns_of_what_stays_open() {
         let warning = |gaps: &str| ComponentOutcome::Warning(format!("weaker than needed: {gaps}"));

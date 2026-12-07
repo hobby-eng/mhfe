@@ -753,27 +753,26 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `crypto-bigint` 0.7.11: `Apache-2.0 OR MIT`, used under MIT; [text 2](#text-2).
 - `crypto-common` 0.1.7: `MIT OR Apache-2.0`, used under MIT; [text 18](#text-18).
 - `crypto-common` 0.2.2: `MIT OR Apache-2.0`, used under MIT; [text 19](#text-19).
-- `ctrlc` 3.5.3: `MIT/Apache-2.0`, used under MIT; [text 20](#text-20).
-- `ctutils` 0.4.8: `Apache-2.0 OR MIT`, used under MIT; [text 21](#text-21).
+- `ctutils` 0.4.8: `Apache-2.0 OR MIT`, used under MIT; [text 20](#text-20).
 - `der` 0.8.3: `Apache-2.0 OR MIT`, used under MIT; [text 14](#text-14).
-- `digest` 0.10.7: `MIT OR Apache-2.0`, used under MIT; [text 22](#text-22).
-- `digest` 0.11.3: `MIT OR Apache-2.0`, used under MIT; [text 23](#text-23).
-- `either` 1.19.0: `MIT OR Apache-2.0`, used under MIT; [text 24](#text-24).
-- `elliptic-curve` 0.14.3: `Apache-2.0 OR MIT`, used under MIT; [text 25](#text-25).
-- `enumflags2` 0.7.12: `MIT OR Apache-2.0`, used under MIT; [text 26](#text-26).
-- `ff` 0.14.0: `MIT/Apache-2.0`, used under MIT; [text 27](#text-27).
-- `futures-core` 0.3.34: `MIT OR Apache-2.0`, used under MIT; [text 28](#text-28).
-- `futures-task` 0.3.34: `MIT OR Apache-2.0`, used under MIT; [text 28](#text-28).
-- `futures-util` 0.3.34: `MIT OR Apache-2.0`, used under MIT; [text 28](#text-28).
-- `generic-array` 0.14.7: `MIT`, used under MIT; [text 29](#text-29).
-- `getrandom` 0.4.3: `MIT OR Apache-2.0`, used under MIT; [text 30](#text-30).
-- `group` 0.14.0: `MIT/Apache-2.0`, used under MIT; [text 20](#text-20).
+- `digest` 0.10.7: `MIT OR Apache-2.0`, used under MIT; [text 21](#text-21).
+- `digest` 0.11.3: `MIT OR Apache-2.0`, used under MIT; [text 22](#text-22).
+- `either` 1.19.0: `MIT OR Apache-2.0`, used under MIT; [text 23](#text-23).
+- `elliptic-curve` 0.14.3: `Apache-2.0 OR MIT`, used under MIT; [text 24](#text-24).
+- `enumflags2` 0.7.12: `MIT OR Apache-2.0`, used under MIT; [text 25](#text-25).
+- `ff` 0.14.0: `MIT/Apache-2.0`, used under MIT; [text 26](#text-26).
+- `futures-core` 0.3.34: `MIT OR Apache-2.0`, used under MIT; [text 27](#text-27).
+- `futures-task` 0.3.34: `MIT OR Apache-2.0`, used under MIT; [text 27](#text-27).
+- `futures-util` 0.3.34: `MIT OR Apache-2.0`, used under MIT; [text 27](#text-27).
+- `generic-array` 0.14.7: `MIT`, used under MIT; [text 28](#text-28).
+- `getrandom` 0.4.3: `MIT OR Apache-2.0`, used under MIT; [text 29](#text-29).
+- `group` 0.14.0: `MIT/Apache-2.0`, used under MIT; [text 30](#text-30).
 - `hex` 0.4.3: `MIT OR Apache-2.0`, used under MIT; [text 31](#text-31).
 - `hex-conservative` 0.2.3: `CC0-1.0`, used under CC0-1.0; [text 7](#text-7).
-- `hmac` 0.13.0: `MIT OR Apache-2.0`, used under MIT; [text 22](#text-22).
+- `hmac` 0.13.0: `MIT OR Apache-2.0`, used under MIT; [text 21](#text-21).
 - `hybrid-array` 0.4.15: `MIT OR Apache-2.0`, used under MIT; [text 13](#text-13).
 - `is_terminal_polyfill` 1.70.2: `MIT OR Apache-2.0`, used under MIT; [text 1](#text-1).
-- `itoa` 1.0.19: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
+- `itoa` 1.0.19: `MIT OR Apache-2.0`, used under MIT; [text 30](#text-30).
 - `js-sys` 0.3.107: `MIT OR Apache-2.0`, used under MIT; [text 12](#text-12).
 - `k256` 0.14.0: `Apache-2.0 OR MIT`, used under MIT; [text 32](#text-32).
 - `keccak` 0.2.2: `Apache-2.0 OR MIT`, used under MIT; [text 33](#text-33).
@@ -783,7 +782,7 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `mhfe-core` 0.5.0: `MIT OR Apache-2.0`, used under MIT; [text 37](#text-37).
 - `num-traits` 0.2.19: `MIT OR Apache-2.0`, used under MIT; [text 38](#text-38).
 - `once_cell_polyfill` 1.70.2: `MIT OR Apache-2.0`, used under MIT; [text 1](#text-1).
-- `pin-project-lite` 0.2.18: `Apache-2.0 OR MIT`, used under MIT; [text 20](#text-20).
+- `pin-project-lite` 0.2.18: `Apache-2.0 OR MIT`, used under MIT; [text 30](#text-30).
 - `primefield` 0.14.0: `Apache-2.0 OR MIT`, used under MIT; [text 39](#text-39).
 - `primeorder` 0.14.0: `Apache-2.0 OR MIT`, used under MIT; [text 40](#text-40).
 - `rand_core` 0.10.1: `MIT OR Apache-2.0`, used under MIT; [text 41](#text-41).
@@ -792,9 +791,9 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `reed-solomon-core` 0.4.0: `MIT OR Apache-2.0`, used under MIT; [text 43](#text-43).
 - `sec1` 0.8.1: `Apache-2.0 OR MIT`, used under MIT; [text 2](#text-2).
 - `secret-protection-core` 0.4.0: `MIT OR Apache-2.0`, used under MIT; [text 43](#text-43).
-- `serde` 1.0.229: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
-- `serde_core` 1.0.229: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
-- `serde_json` 1.0.157: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
+- `serde` 1.0.229: `MIT OR Apache-2.0`, used under MIT; [text 30](#text-30).
+- `serde_core` 1.0.229: `MIT OR Apache-2.0`, used under MIT; [text 30](#text-30).
+- `serde_json` 1.0.157: `MIT OR Apache-2.0`, used under MIT; [text 30](#text-30).
 - `sha2` 0.10.9: `MIT OR Apache-2.0`, used under MIT; [text 44](#text-44).
 - `sha2` 0.11.3: `MIT OR Apache-2.0`, used under MIT; [text 45](#text-45).
 - `sha3` 0.12.0: `MIT OR Apache-2.0`, used under MIT; [text 46](#text-46).
@@ -802,10 +801,10 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `sponge-cursor` 0.1.0: `MIT OR Apache-2.0`, used under MIT; [text 48](#text-48).
 - `strsim` 0.11.1: `MIT`, used under MIT; [text 49](#text-49).
 - `subtle` 2.6.1: `BSD-3-Clause`, used under BSD-3-Clause; [text 50](#text-50).
-- `thiserror` 2.0.21: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
+- `thiserror` 2.0.21: `MIT OR Apache-2.0`, used under MIT; [text 30](#text-30).
 - `tinyvec` 1.13.3: `Zlib OR Apache-2.0 OR MIT`, used under MIT; [text 51](#text-51).
 - `typenum` 1.20.1: `MIT OR Apache-2.0`, used under MIT; [text 52](#text-52).
-- `unicode-ident` 1.0.27: `(MIT OR Apache-2.0) AND Unicode-3.0`, used under MIT and Unicode-3.0; [text 20](#text-20), [text 53](#text-53).
+- `unicode-ident` 1.0.27: `(MIT OR Apache-2.0) AND Unicode-3.0`, used under MIT and Unicode-3.0; [text 30](#text-30), [text 53](#text-53).
 - `unicode-normalization` 0.1.26: `(MIT OR Apache-2.0) AND Unicode-3.0`, used under MIT and Unicode-3.0; [text 54](#text-54), [text 53](#text-53).
 - `utf8parse` 0.2.2: `Apache-2.0 OR MIT`, used under MIT; [text 55](#text-55).
 - `wasm-bindgen` 0.2.130: `MIT OR Apache-2.0`, used under MIT; [text 12](#text-12).
@@ -816,7 +815,7 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `windows-sys` 0.61.2: `MIT OR Apache-2.0`, used under MIT; [text 56](#text-56).
 - `wnaf` 0.14.1: `Apache-2.0 OR MIT`, used under MIT; [text 57](#text-57).
 - `zeroize` 1.9.2: `Apache-2.0 OR MIT`, used under MIT; [text 33](#text-33).
-- `zmij` 1.0.23: `MIT`, used under MIT; [text 20](#text-20).
+- `zmij` 1.0.23: `MIT`, used under MIT; [text 30](#text-30).
 
 ### Licence texts
 
@@ -1521,36 +1520,6 @@ DEALINGS IN THE SOFTWARE.
 
 #### Text 20
 
-MIT, for ctrlc 3.5.3, group 0.14.0, itoa 1.0.19, pin-project-lite 0.2.18, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.157, thiserror 2.0.21, unicode-ident 1.0.27, zmij 1.0.23.
-
-```
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
-#### Text 21
-
 MIT, for ctutils 0.4.8.
 
 ```
@@ -1581,7 +1550,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### Text 22
+#### Text 21
 
 MIT, for digest 0.10.7, hmac 0.13.0.
 
@@ -1613,7 +1582,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### Text 23
+#### Text 22
 
 MIT, for digest 0.11.3.
 
@@ -1646,7 +1615,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### Text 24
+#### Text 23
 
 MIT, for either 1.19.0.
 
@@ -1678,7 +1647,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### Text 25
+#### Text 24
 
 MIT, for elliptic-curve 0.14.3.
 
@@ -1710,7 +1679,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### Text 26
+#### Text 25
 
 MIT, for enumflags2 0.7.12.
 
@@ -1742,7 +1711,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### Text 27
+#### Text 26
 
 MIT, for ff 0.14.0.
 
@@ -1770,7 +1739,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-#### Text 28
+#### Text 27
 
 MIT, for futures-core 0.3.34, futures-task 0.3.34, futures-util 0.3.34.
 
@@ -1803,7 +1772,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### Text 29
+#### Text 28
 
 MIT, for generic-array 0.14.7.
 
@@ -1831,7 +1800,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### Text 30
+#### Text 29
 
 MIT, for getrandom 0.4.3.
 
@@ -1839,6 +1808,36 @@ MIT, for getrandom 0.4.3.
 Copyright (c) 2018-2026 The rust-random Project Developers
 Copyright (c) 2014 The Rust Project Developers
 
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+#### Text 30
+
+MIT, for group 0.14.0, itoa 1.0.19, pin-project-lite 0.2.18, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.157, thiserror 2.0.21, unicode-ident 1.0.27, zmij 1.0.23.
+
+```
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the
