@@ -20,9 +20,36 @@ pub fn from_utf8(bytes: &[u8]) -> Result<Password, MhfeError> {
     Ok(Password::new(text)?)
 }
 
+/// Whether `a` and `b` are the same password after normalization, as the cipher takes it: "é"
+/// typed either way is one password. mhfe-core keeps a password closed between its reads, and a
+/// read of the same one inside another never ends, so one object equals itself unread; two are read
+/// one inside the other, the one at the lower address first, so that two threads comparing the
+/// same pair never wait for each other.
+pub(crate) fn same(a: &Password, b: &Password) -> bool {
+    if std::ptr::eq(a, b) {
+        return true;
+    }
+    let (first, second) = if std::ptr::from_ref(a) < std::ptr::from_ref(b) {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    first.read(|first| second.read(|second| first == second))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn passwords_are_the_same_after_normalization_and_one_is_itself() {
+        let composed = Password::new("caf\u{e9}").unwrap();
+        let decomposed = Password::new("cafe\u{301}").unwrap();
+        let other = Password::new("cafe").unwrap();
+        assert!(same(&composed, &decomposed) && same(&decomposed, &composed));
+        assert!(!same(&composed, &other) && !same(&other, &composed));
+        assert!(same(&other, &other));
+    }
 
     #[test]
     fn rejects_empty_and_invalid_utf8_passwords() {

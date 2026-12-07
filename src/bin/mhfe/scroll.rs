@@ -59,10 +59,10 @@ pub(crate) fn keep(line: &str) {
 /// An empty buffer for lines of at least `bytes`, locked where the system allows, whose pages the
 /// system is asked to close to every access between uses: the phrases shown first wait there while
 /// the next passwords are worked on and while the person reads. Windows unlocks a page it closes,
-/// so there a locked buffer stays open; one it could not lock is closed.
+/// so there a locked buffer stays open; one it could not lock is closed, in one allocation
+/// (secret-protection-core's `ClosedSecret::preferring_lock`).
 fn new_buffer(bytes: usize) -> ClosedSecret {
-    let bytes = bytes.max(BUFFER_BYTES);
-    ClosedSecret::locked(bytes).unwrap_or_else(|_| ClosedSecret::with_capacity(bytes))
+    ClosedSecret::preferring_lock(bytes.max(BUFFER_BYTES))
 }
 
 /// Whether `buffer`'s pages deny every access now, as the system last confirmed, or stay open on

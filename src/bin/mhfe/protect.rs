@@ -98,16 +98,17 @@ pub(crate) fn enter() {
 
 /// Whether secret-protection-core's census of the process finds no descriptor open but `expected`
 /// and no shared memory it can write: the check to make after isolation, as no new channel can open
-/// then. Windows offers no census.
+/// then. The check at start relies on it on Unix only: on Windows the census also lists the
+/// handles a process opens for itself.
 fn only(expected: &[i32]) -> bool {
     secret_protection_core::open_channels().is_ok_and(|channels| channels.only(expected).is_ok())
 }
 
 /// Closes every descriptor above standard input, output and error through secret-protection-core:
 /// one the starting program left open, such as a socket, a pipe or a file open for writing, would
-/// stay a way out of isolation. None is kept: the tool needs none of them. Returns the descriptors
-/// that stayed, which [`only`] then expects; none on Windows, which hands a program only the
-/// handles its parent marked for it, and does not say which.
+/// stay a way out of isolation. None is kept: the tool needs none of them. On Windows the handles
+/// the process inherited but the standard ones are closed, the table read back. Returns the
+/// descriptors that stayed, which [`only`] then expects.
 fn close_inherited() -> Vec<i32> {
     // SAFETY: called first in a command's preparation (main.rs), while the process has one thread
     // and nothing in it owns a descriptor from 3 on: the tool opens its files later.

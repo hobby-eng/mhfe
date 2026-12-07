@@ -75,19 +75,20 @@ pages. Locking is best effort, and a warning reports a `Secret` that the system 
 
 On Linux x86-64 and AArch64, `memfd_secret` is used where available. Its pages cannot be read
 directly through `/proc/PID/mem`, `process_vm_readv` or `PTRACE_PEEKDATA`, including by root.
-Fallback storage uses `mlock` on Linux and macOS or `VirtualLock` on Windows; Windows secret
-buffers are also excluded from error reports. No memory is locked in a browser.
+Fallback storage uses `mlock` on Linux and macOS or `VirtualLock` on Windows; Windows also keeps
+secret buffers out of error reports where it agrees. No memory is locked in a browser.
 
 Short-lived copies are wiped but not locked: words being parsed or expanded, phrase data bytes and
 seeds first returned by BIP39, temporary hashes, curve scalars, random bytes and word indexes.
 Buffers inside dependencies and copies made by the compiler in registers or on the stack are outside
 the buffer owners' control. After secret computations mhfe-core overwrites 128 KiB of the stack
 below the call, in WebAssembly too, on the main stack, and each of its four Argon2 threads
-overwrites its own after a call. On Unix those four threads run on protected stacks of 512 KiB,
+overwrites its own after a call. Those four threads run on protected stacks of 512 KiB: on Unix
 locked where the lock limit holds them, out of child processes, out of core dumps on Linux, where
-macOS relies on the process's own core limit, and wiped when the engine ends; a thread of its own
-starts each of them and waits for it, so the engine has eight threads there. On Windows they run on
-ordinary stacks. The native engine wipes its work area on success and failure. The browser's Argon2,
+macOS relies on the process's own core limit, and wiped when the engine ends; on Windows committed,
+locked and kept out of error reports where Windows agrees, as the engine reads back, and
+overwritten when they end. A thread of its own starts each of them and waits for it, so the engine
+has eight threads. The native engine wipes its work area on success and failure. The browser's Argon2,
 reference C code, clears the stack it used, and the rest stays in the worker's memory until the
 worker ends. These measures cannot guarantee removal of every copy made by a dependency, compiler,
 operating system or terminal.
@@ -117,10 +118,11 @@ had free at its start plus 256 MiB: a runaway allocation then ends it rather tha
 that holds secrets out to swap. No limit is set where free memory is unknown or above 64 GiB, as
 a high memory level needs.
 
-macOS encrypts swap. Windows offers no per-process way to forbid its page file. MHFE tries to lock
-the work area, but the stacks of the Argon2 threads are ordinary memory there. So every command that
-reserves Argon2's memory for a secret warns that it can reach the page file or an error report.
-BitLocker, or no page file and no Windows Error Reporting, is needed to cover it. A browser page
+macOS encrypts swap. Windows offers no per-process way to forbid its page file. MHFE locks the work
+area and the stacks of the Argon2 threads, and keeps them out of error reports, where Windows
+agrees; a command that reserves Argon2's memory for a secret warns, where the engine does not read
+both back, that it can reach the page file or an error report. BitLocker, or no page file and no
+Windows Error Reporting, is needed to cover it. A browser page
 cannot enforce any of these controls.
 
 Hibernation can write locked memory and the work area to disk. Linux refuses hibernation while
@@ -165,7 +167,7 @@ The [README](README.md#menu) describes the commands. Their shared security rules
 
 ## Process isolation
 
-Every command except `serve` enters the isolation of secret-protection-core 0.3.1, which mhfe-core
+Every command except `serve` enters the isolation of secret-protection-core 0.4.0, which mhfe-core
 uses too, before reading input, including `self-test` and `test-benchmark`. It cannot be undone,
 applies to threads the command starts, and reads back each protection. A command also refuses what
 it never needs: on Linux file locks and `sendmsg`, and signals to any process but itself; on Unix
@@ -214,19 +216,20 @@ access control, such as FAT and exFAT, writable, so isolation does not confirm f
 Network access stays open because closing it requires administrator rights; the command warns of
 both.
 
-Secret buffers and the Argon2 work area are excluded from Windows error reports, and isolation
-omits the heap. Reports may still contain thread stacks and registers; the self-test reports this
-limit. A same-user program may also duplicate a handle held by the parent shell or menu and use
-it to reach the command.
+Secret buffers and the Argon2 work area are kept out of Windows error reports where Windows
+agrees, as described above, and isolation asks Windows to leave out the heap, which it cannot read
+back. Reports may still contain thread stacks and registers; the self-test reports this limit. A
+same-user program may also duplicate a handle held by the parent shell or menu and use it to reach
+the command.
 
 ### Limits
 
 These restrictions do not contain an administrator, root, `CAP_SYS_PTRACE` or a debugger the tool
-was started under, apart from the direct secret-memory reads described above. On Linux and macOS a
-command closes every descriptor above standard input, output and error before isolation, through
-secret-protection-core's `close_inherited`, and then opens only the terminal of its private screen.
-The check at start warns if any other stays open. Redirected input or output stays usable, as do
-handles a Windows parent passes on.
+was started under, apart from the direct secret-memory reads described above. A command closes
+every descriptor above standard input, output and error before isolation, on Windows every handle
+it inherited but the standard ones, through secret-protection-core's `close_inherited`, which reads
+the table back, and then opens only the terminal of its private screen. On Linux and macOS the
+check at start warns if any other stays open. Redirected input or output stays usable.
 
 The terminal stays a way out. Terminals that support OSC 52 copy text written to them to the
 clipboard. A command gives up its controlling terminal on Linux and macOS, so it cannot type text
@@ -250,7 +253,7 @@ exceptions to the tool's lack of network use. They listen locally and receive no
 Native builds use RustCrypto's `argon2` through mhfe-core, which takes memory protection and
 process isolation from secret-protection-core and the repair words' code from reed-solomon-core.
 Its [security
-notes](https://github.com/hobby-eng/mhfe_core/blob/v0.4.0/SECURITY.md)
+notes](https://github.com/hobby-eng/mhfe_core/blob/v0.5.0/SECURITY.md)
 describe the engine's cleanup and platform limits. Browser builds use the unchanged [reference C
 implementation](vendor/phc-winner-argon2.md), compiled with Emscripten. MHFE's separate
 `src/engine/argon2_browser.c` clears the stack used by that reference code.

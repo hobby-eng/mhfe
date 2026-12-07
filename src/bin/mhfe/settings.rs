@@ -453,10 +453,9 @@ pub(crate) fn reserve_memory(work: WorkFactor) -> Result<Mhfe<NativeArgon2>, Fai
 /// settings up to that memory.
 pub(crate) fn reserve_engine(work: WorkFactor) -> Result<NativeArgon2, Failure> {
     let engine = reserve(work).map_err(with_level_hint)?;
-    // Windows has no way to forbid a program its page file, and the stacks of Argon2's threads are
-    // ordinary memory there, never locked or kept out of an error report: mhfe-core reports the
-    // engine unlocked whatever its work area does, so this is said every time and asks nothing,
-    // which would stop every script.
+    // Windows has no way to forbid a program its page file: where the engine does not read back its
+    // work area and the stacks of its threads as locked and kept out of error reports, this is
+    // said, and nothing is asked, which would stop every script.
     if cfg!(windows) && !(engine.is_locked() && engine.is_out_of_dumps()) {
         style::warn(
             "Windows can write Argon2's memory to the page file or an error report.",

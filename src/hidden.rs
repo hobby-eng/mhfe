@@ -91,7 +91,7 @@ impl HiddenWallets {
     pub fn was_used(&self, password: &Password) -> bool {
         self.used
             .iter()
-            .any(|other| other.as_bytes() == password.as_bytes())
+            .any(|other| crate::password::same(other, password))
     }
 
     /// Opens the wallet of `password`, read as 24 words. A password used already is refused

@@ -61,13 +61,13 @@ impl PasswordUnicodeCheck {
         let password = result.map_err(stopped)?;
         if case.get("expected_nfkd_utf8_hex").is_some() {
             expect(
-                password.as_bytes() == fixtures::bytes(case, "expected_nfkd_utf8_hex")?,
+                password.read(<[u8]>::to_vec) == fixtures::bytes(case, "expected_nfkd_utf8_hex")?,
                 "gives other bytes",
             )?;
         }
         if case.get("expected_nfkd_bytes").is_some() {
             expect(
-                password.as_bytes().len() as u64 == fixtures::number(case, "expected_nfkd_bytes")?,
+                password.read(<[u8]>::len) as u64 == fixtures::number(case, "expected_nfkd_bytes")?,
                 "gives another length",
             )?;
         }
@@ -101,7 +101,7 @@ impl ComponentCheck for PasswordUnicodeCheck {
         findings.one(|| {
             let password = Password::new(UNICODE_PASSWORD).map_err(stopped)?;
             expect(
-                hex::encode(password.as_bytes()) == self.unicode_nfkd,
+                password.read(|bytes| hex::encode(bytes)) == self.unicode_nfkd,
                 "the published password gives other bytes",
             )
         });

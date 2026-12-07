@@ -156,7 +156,7 @@ impl Rekey {
         new_password: &Password,
         new_work: WorkFactor,
     ) -> Result<(), MhfeError> {
-        if new_work == self.old_work && new_password.as_bytes() == self.old_password.as_bytes() {
+        if new_work == self.old_work && crate::password::same(new_password, &self.old_password) {
             return Err(MhfeError::NewPasswordSameAsOld);
         }
         Ok(())

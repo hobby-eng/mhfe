@@ -62,14 +62,14 @@ RUN curl --fail --silent --show-error --location \
       --output /tmp/rustup-init \
     && echo "${RUSTUP_INIT_SHA256}  /tmp/rustup-init" | sha256sum --check --strict \
     && chmod 0755 /tmp/rustup-init \
-    && /tmp/rustup-init -y --profile minimal --default-toolchain 1.99.1 \
+    && /tmp/rustup-init -y --profile minimal --default-toolchain 1.100.1 \
          --target wasm32-unknown-unknown --target aarch64-unknown-linux-gnu \
          --target x86_64-pc-windows-gnu --target x86_64-apple-darwin \
          --target aarch64-apple-darwin --component rustfmt --component clippy \
     && rm /tmp/rustup-init \
     && cargo install wasm-bindgen-cli --version 0.2.130 --locked \
     && cargo install cargo-zigbuild --version "${CARGO_ZIGBUILD_VERSION}" --locked \
-    && test "$(rustc --version | cut -d ' ' -f 1-2)" = "rustc 1.99.1" \
+    && test "$(rustc --version | cut -d ' ' -f 1-2)" = "rustc 1.100.1" \
     && test "$(wasm-bindgen --version)" = "wasm-bindgen 0.2.130"
 
 RUN curl --fail --silent --show-error --location \

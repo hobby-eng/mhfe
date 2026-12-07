@@ -464,14 +464,16 @@ fn show(
 /// with the phrase it recovers, so that the person sees which phrase is which.
 fn show_password(number: usize, password: &Password) -> io::Result<()> {
     let heading = paint(HEADING, format!("Password {number}:"));
-    // Put together in locked memory, as the screen keeps it: the password stays out of any
-    // other copy. It holds valid UTF-8.
-    let text = String::from_utf8_lossy(password.as_bytes());
-    let Ok(line) = LockedText::build::<Infallible>(heading.len() + 1 + text.len(), |line| {
-        line.push_str(&heading);
-        line.push(' ');
-        line.push_str(&text);
-        Ok(())
+    // Put together in locked memory, as the screen keeps it, while the password is open for this
+    // read alone: it stays out of any other copy. It holds valid UTF-8, so the text borrows it.
+    let Ok(line) = password.read(|bytes| {
+        let text = String::from_utf8_lossy(bytes);
+        LockedText::build::<Infallible>(heading.len() + 1 + text.len(), |line| {
+            line.push_str(&heading);
+            line.push(' ');
+            line.push_str(&text);
+            Ok(())
+        })
     });
     style::write_line("");
     // Past the standard library's buffers, as a phrase is (raw_io.rs), and kept for the scroll;

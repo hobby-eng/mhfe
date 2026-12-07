@@ -2,7 +2,7 @@
 name = "mhfe-experimental"
 version = "0.8.0"
 edition = "2021"
-rust-version = "1.99.1"
+rust-version = "1.100.1"
 authors = ["Sergei Semenov"]
 description = "Experimental Memory-Hard Feistel Encryption for BIP39 Mnemonics"
 repository = "https://github.com/hobby-eng/mhfe"
@@ -34,14 +34,14 @@ hmac = "=0.13.0"
 k256 = { version = "=0.14.0", default-features = false, features = ["arithmetic"] }
 # The cipher of the specification, with its suites, phrases, passwords and profiles, in every
 # build, and natively the Argon2id engine, on RustCrypto's `argon2`.
-mhfe-core = "=0.4.0"
+mhfe-core = "=0.5.0"
 # What mhfe-core's `protect` does not pass on: the isolation's options, the terminal's hidden input
 # and private screen, script lines, the swap checks, closing inherited descriptors, the wiping
 # allocator and SecretVec. The same version as mhfe-core's, so that one copy holds the process's
 # protections.
-secret-protection-core = "=0.3.1"
+secret-protection-core = "=0.4.0"
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 sha2 = "=0.11.3"
 # Keccak-256 for Ethereum, EVM, Tron and Injective addresses in the rehearsal check.
 sha3 = { version = "=0.12.0", default-features = false }

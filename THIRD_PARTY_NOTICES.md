@@ -385,7 +385,7 @@ DEALINGS IN THE SOFTWARE.
 ## Rust standard library
 
 - Every program and the browser package's WebAssembly contain the Rust standard library of Rust
-  1.99.1, the toolchain `rust-toolchain.toml` pins, with crates it is built from: among them
+  1.100.1, the toolchain `rust-toolchain.toml` pins, with crates it is built from: among them
   gimli, addr2line, miniz_oxide and rustc-demangle in a program, and dlmalloc in the WebAssembly.
 - The Rust standard library is offered under the MIT licence or the Apache License 2.0; MHFE uses
   it under the MIT licence. Its copyrights stay with its contributors, the Rust Project Developers
@@ -780,7 +780,7 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `landlock` 0.4.8: `MIT OR Apache-2.0`, used under MIT; [text 34](#text-34).
 - `libc` 0.2.191: `MIT OR Apache-2.0`, used under MIT; [text 35](#text-35).
 - `memchr` 2.8.3: `Unlicense OR MIT`, used under MIT; [text 36](#text-36).
-- `mhfe-core` 0.4.0: `MIT OR Apache-2.0`, used under MIT; [text 37](#text-37).
+- `mhfe-core` 0.5.0: `MIT OR Apache-2.0`, used under MIT; [text 37](#text-37).
 - `num-traits` 0.2.19: `MIT OR Apache-2.0`, used under MIT; [text 38](#text-38).
 - `once_cell_polyfill` 1.70.2: `MIT OR Apache-2.0`, used under MIT; [text 1](#text-1).
 - `pin-project-lite` 0.2.18: `Apache-2.0 OR MIT`, used under MIT; [text 20](#text-20).
@@ -789,12 +789,12 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `rand_core` 0.10.1: `MIT OR Apache-2.0`, used under MIT; [text 41](#text-41).
 - `rayon` 1.12.0: `MIT OR Apache-2.0`, used under MIT; [text 42](#text-42).
 - `rayon-core` 1.13.0: `MIT OR Apache-2.0`, used under MIT; [text 42](#text-42).
-- `reed-solomon-core` 0.3.0: `MIT OR Apache-2.0`, used under MIT; [text 43](#text-43).
+- `reed-solomon-core` 0.4.0: `MIT OR Apache-2.0`, used under MIT; [text 43](#text-43).
 - `sec1` 0.8.1: `Apache-2.0 OR MIT`, used under MIT; [text 2](#text-2).
-- `secret-protection-core` 0.3.1: `MIT OR Apache-2.0`, used under MIT; [text 43](#text-43).
+- `secret-protection-core` 0.4.0: `MIT OR Apache-2.0`, used under MIT; [text 43](#text-43).
 - `serde` 1.0.229: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
 - `serde_core` 1.0.229: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
-- `serde_json` 1.0.154: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
+- `serde_json` 1.0.157: `MIT OR Apache-2.0`, used under MIT; [text 20](#text-20).
 - `sha2` 0.10.9: `MIT OR Apache-2.0`, used under MIT; [text 44](#text-44).
 - `sha2` 0.11.3: `MIT OR Apache-2.0`, used under MIT; [text 45](#text-45).
 - `sha3` 0.12.0: `MIT OR Apache-2.0`, used under MIT; [text 46](#text-46).
@@ -810,7 +810,9 @@ the Rust standard library, the MinGW-w64 runtime and Zig's compiler-rt, is descr
 - `utf8parse` 0.2.2: `Apache-2.0 OR MIT`, used under MIT; [text 55](#text-55).
 - `wasm-bindgen` 0.2.130: `MIT OR Apache-2.0`, used under MIT; [text 12](#text-12).
 - `wasm-bindgen-shared` 0.2.130: `MIT OR Apache-2.0`, used under MIT; [text 12](#text-12).
+- `windows-link` 0.101.0: `MIT OR Apache-2.0`, used under MIT; [text 56](#text-56).
 - `windows-link` 0.2.1: `MIT OR Apache-2.0`, used under MIT; [text 56](#text-56).
+- `windows-sys` 0.101.0: `MIT OR Apache-2.0`, used under MIT; [text 56](#text-56).
 - `windows-sys` 0.61.2: `MIT OR Apache-2.0`, used under MIT; [text 56](#text-56).
 - `wnaf` 0.14.1: `Apache-2.0 OR MIT`, used under MIT; [text 57](#text-57).
 - `zeroize` 1.9.2: `Apache-2.0 OR MIT`, used under MIT; [text 33](#text-33).
@@ -1519,7 +1521,7 @@ DEALINGS IN THE SOFTWARE.
 
 #### Text 20
 
-MIT, for ctrlc 3.5.3, group 0.14.0, itoa 1.0.19, pin-project-lite 0.2.18, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.154, thiserror 2.0.21, unicode-ident 1.0.27, zmij 1.0.23.
+MIT, for ctrlc 3.5.3, group 0.14.0, itoa 1.0.19, pin-project-lite 0.2.18, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.157, thiserror 2.0.21, unicode-ident 1.0.27, zmij 1.0.23.
 
 ```
 Permission is hereby granted, free of charge, to any
@@ -2049,7 +2051,7 @@ THE SOFTWARE.
 
 #### Text 37
 
-MIT, for mhfe-core 0.4.0.
+MIT, for mhfe-core 0.5.0.
 
 ```
 MIT License
@@ -2237,7 +2239,7 @@ DEALINGS IN THE SOFTWARE.
 
 #### Text 43
 
-MIT, for reed-solomon-core 0.3.0, secret-protection-core 0.3.1.
+MIT, for reed-solomon-core 0.4.0, secret-protection-core 0.4.0.
 
 ```
 MIT License
@@ -2650,7 +2652,7 @@ DEALINGS IN THE SOFTWARE.
 
 #### Text 56
 
-MIT, for windows-link 0.2.1, windows-sys 0.61.2.
+MIT, for windows-link 0.101.0, windows-link 0.2.1, windows-sys 0.101.0, windows-sys 0.61.2.
 
 ```
     MIT License

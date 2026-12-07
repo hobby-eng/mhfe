@@ -495,13 +495,15 @@ mod tests {
             Err(MhfeError::EmptyPassword)
         ));
         assert_eq!(
-            typed_password(typed, Some(typed), None).unwrap().as_bytes(),
+            typed_password(typed, Some(typed), None)
+                .unwrap()
+                .read(<[u8]>::to_vec),
             typed.as_bytes()
         );
         assert_eq!(
             typed_password(typed, Some(typed), Some(ReviewChoice::Repair(3)))
                 .unwrap()
-                .as_bytes(),
+                .read(<[u8]>::to_vec),
             b"jovial trailing chokehold pavilion cresting ninth"
         );
         assert_eq!(

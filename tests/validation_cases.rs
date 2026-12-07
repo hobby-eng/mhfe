@@ -51,14 +51,14 @@ fn passwords_encode_or_fail_as_the_fixture_says() {
                 let password = result.unwrap_or_else(|error| panic!("{id}: {error}"));
                 if let Some(expected) = case.get("expected_nfkd_utf8_hex") {
                     assert_eq!(
-                        hex::encode(password.as_bytes()),
+                        password.read(|bytes| hex::encode(bytes)),
                         expected.as_str().unwrap(),
                         "{id}"
                     );
                 }
                 if let Some(bytes) = case.get("expected_nfkd_bytes") {
                     assert_eq!(
-                        password.as_bytes().len() as u64,
+                        password.read(<[u8]>::len) as u64,
                         bytes.as_u64().unwrap(),
                         "{id}"
                     );
