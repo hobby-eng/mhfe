@@ -450,7 +450,9 @@ fn leads_session() -> bool {
 /// A swap area through which memory could reach a disk unencrypted.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct SwapArea {
-    /// The device or file, as /proc/swaps names it.
+    /// The device or file, as /proc/swaps names it, shown as secret-protection-core's
+    /// `displayable_os` writes it: every character a terminal would act on, and every byte that is
+    /// not UTF-8, escaped.
     pub name: String,
     /// True where nothing can tell whether swap is encrypted, as when /proc/swaps cannot be read.
     pub unknown: bool,
@@ -502,7 +504,7 @@ pub(crate) fn keep_off_swap() -> Result<(), Failure> {
                 Ok(areas) => areas
                     .iter()
                     .map(|path| SwapArea {
-                        name: path.to_string_lossy().into_owned(),
+                        name: secret_protection_core::displayable_os(path.as_os_str()).into_owned(),
                         unknown: false,
                     })
                     .collect(),

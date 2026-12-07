@@ -318,7 +318,10 @@ pub(crate) fn usage_error(clap_text: &str) {
 fn usage_error_lines(clap_text: &str) -> Vec<String> {
     // clap repeats a mistyped argument as it was given, which may hold control characters: they
     // are escaped on every line, as every other message escapes them (AUD-018).
-    let clap_text: Vec<String> = clap_text.split('\n').map(escaped).collect();
+    let clap_text: Vec<String> = clap_text
+        .split('\n')
+        .map(|line| secret_protection_core::displayable(line).into_owned())
+        .collect();
     let clap_text = clap_text.join("\n");
     let mut blocks = clap_text.trim().split("\n\n");
     let mut message = blocks.next().unwrap_or_default().lines();
@@ -676,25 +679,12 @@ pub(crate) fn help_styles() -> clap::builder::Styles {
         .error(BAD)
 }
 
-/// A path as a message shows it, every control character escaped, such as `\u{1b}`, so that a
-/// terminal shows a folder or file name instead of carrying it out (AUD-015-SEC002): a name may
-/// hold any character but `/`.
+/// A path as a message shows it, as secret-protection-core's `displayable_os` writes it: every
+/// character a terminal would act on or that turns or hides text, such as `\u{1b}` or U+202E,
+/// and every byte that is not UTF-8, as `\x{ff}`, escaped, so that a terminal shows a folder or
+/// file name instead of carrying it out (AUD-015-SEC002): a name may hold any character but `/`.
 pub(crate) fn shown_path(path: &Path) -> String {
-    escaped(&path.to_string_lossy())
-}
-
-/// `text` with every control character escaped, as [`shown_path`] shows a path, and every
-/// invisible formatting character too, such as U+202E, which would turn the text after it around.
-pub(crate) fn escaped(text: &str) -> String {
-    text.chars()
-        .map(|character| {
-            if hidden_input::not_shown(character) {
-                character.escape_unicode().to_string()
-            } else {
-                character.to_string()
-            }
-        })
-        .collect()
+    secret_protection_core::displayable_os(path.as_os_str()).into_owned()
 }
 
 /// The text of a line without its colour codes, as the tests read what the tool wrote.

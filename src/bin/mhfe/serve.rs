@@ -267,7 +267,7 @@ fn serve(listener: TcpListener, host: String, page: Vec<u8>, deadline: Duration)
 /// The file name of `path` as a message or the menu shows it, control characters escaped.
 pub(crate) fn file_name(path: &Path) -> String {
     path.file_name()
-        .map(|name| style::escaped(&name.to_string_lossy()))
+        .map(|name| secret_protection_core::displayable_os(name).into_owned())
         .unwrap_or_else(|| style::shown_path(path))
 }
 

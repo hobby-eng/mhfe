@@ -148,11 +148,8 @@ pub(crate) fn warn_of_isolation_gaps() {
 /// Says that swap could write memory to a disk unencrypted and asks whether to go on, before any
 /// secret is typed; the answer "no", and a script that nobody can ask for, stop the command.
 pub(crate) fn ask_about_swap(areas: &[SwapArea]) -> Result<(), Failure> {
-    // A device name is the system's text: shown escaped, as every path is.
-    let names: Vec<String> = areas
-        .iter()
-        .map(|area| style::escaped(&area.name))
-        .collect();
+    // A device name is the system's text, escaped when it was read, as every path is.
+    let names: Vec<String> = areas.iter().map(|area| area.name.clone()).collect();
     let headline = if areas.iter().all(|area| area.unknown) {
         format!(
             "MHFE cannot tell whether swap is encrypted: {} could not be read.",

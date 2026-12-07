@@ -189,7 +189,7 @@ impl Input {
                     match asked_again(hidden_input::read_line(prompt, shown, Content::Answer))? {
                         Some(Some(line)) => {
                             if !shown {
-                                eprintln!("{}", style::escaped(&line));
+                                eprintln!("{}", secret_protection_core::displayable(&line));
                             }
                             return Ok(line);
                         }

@@ -628,15 +628,15 @@ impl<'e, 's> LineEditor<'e, 's> {
         Ok(false)
     }
 
-    /// Adds a byte of a character. A complete character is shown unless it is a control
-    /// character, and the hint follows.
+    /// Adds a byte of a character. A complete character is shown unless secret-protection-core's
+    /// `undisplayable` names it, such as a control or format character, and the hint follows.
     fn push(&mut self, byte: u8) -> Result<(), Failure> {
         if self.line.push(&[byte]).is_err() {
             return Err(too_long());
         }
         match std::str::from_utf8(&self.line.as_bytes()[self.complete..]) {
             Ok(character) => {
-                let shown = !character.chars().any(not_shown);
+                let shown = !character.chars().any(secret_protection_core::undisplayable);
                 if let (true, Some(screen)) = (shown, self.screen.as_mut()) {
                     screen.add(character)?;
                 }
@@ -787,17 +787,6 @@ fn last_cell(line: &[u8], entries: &[Entry]) -> Vec<(usize, usize)> {
     cell
 }
 
-/// Whether a typed character stays off the screen: a control character, which a terminal would
-/// carry out, and an invisible formatting character, such as U+202E, which turns the text after it
-/// around (bidirectional controls, zero-width characters, the byte order mark, the soft hyphen,
-/// the Mongolian vowel separator, the interlinear annotation marks and the tag characters).
-pub(crate) fn not_shown(character: char) -> bool {
-    character.is_control()
-        || matches!(u32::from(character),
-            0x00AD | 0x061C | 0x180E | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2064
-                | 0x2066..=0x206F | 0xFEFF | 0xFFF9..=0xFFFB | 0xE0001 | 0xE0020..=0xE007F)
-}
-
 #[cfg(test)]
 #[allow(
     unsafe_code,
@@ -805,29 +794,6 @@ pub(crate) fn not_shown(character: char) -> bool {
 )]
 mod tests {
     use super::*;
-
-    /// Control and invisible formatting characters stay off the screen; letters of any script and
-    /// a wide character are shown.
-    #[test]
-    fn invisible_characters_are_not_shown() {
-        for hidden in [
-            '\u{1b}',
-            '\u{7f}',
-            '\u{9b}',
-            '\u{202E}',
-            '\u{200B}',
-            '\u{2066}',
-            '\u{FEFF}',
-            '\u{AD}',
-            '\u{FFF9}',
-            '\u{E0041}',
-        ] {
-            assert!(not_shown(hidden), "{:x}", u32::from(hidden));
-        }
-        for shown in ['a', '\u{e9}', '\u{416}', '\u{754C}', ' '] {
-            assert!(!not_shown(shown));
-        }
-    }
 
     /// A pseudo-terminal, both ends, closed when dropped.
     #[cfg(unix)]
