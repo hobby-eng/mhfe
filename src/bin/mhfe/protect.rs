@@ -26,7 +26,7 @@ use std::sync::OnceLock;
 
 use mhfe::self_check::{ComponentCheck, ComponentOutcome, Tier};
 use mhfe_core::protect::Isolation;
-use secret_protection_core::{Options, SwapError};
+use secret_protection_core::{NoSwap, Options, SwapError};
 
 use crate::exit::Failure;
 
@@ -476,38 +476,28 @@ pub(crate) fn swap() -> Option<Swap> {
     SWAP.get().copied()
 }
 
-/// The program that asks the user's systemd for a scope.
-#[cfg(unix)]
-const SYSTEMD_RUN: &str = "/usr/bin/systemd-run";
-/// Its options for a scope whose processes may use no swap.
-#[cfg(unix)]
-const NO_SWAP_SCOPE: [&str; 6] = [
-    "--user",
-    "--scope",
-    "--quiet",
-    "-p",
-    "MemorySwapMax=0",
-    "--",
-];
-/// Set for the program started in that scope, so that a limit that did not hold does not start it
-/// again and again.
-#[cfg(unix)]
+/// Set for the program started again in a scope without swap, so that a limit that did not hold
+/// does not start it again and again.
 const IN_SCOPE: &str = "MHFE_IN_NO_SWAP_SCOPE";
 
 /// Keeps a secret command's memory off the disk, on Linux, before it reads anything. Locking cannot
 /// do it: the limit on locked memory is far below Argon2's work area, and a stack or a heap is not
-/// locked. Where there is swap the program starts itself again in a scope without swap, as a page
-/// written before such a limit could still leave. Where that cannot be done, swap that
-/// secret-protection-core finds encrypted or in memory is accepted, and any other is for the person
-/// to decide, which [`ask_about_swap`] asks after the checks at start.
+/// locked. Where there is swap the program starts itself again in a scope of the user's systemd
+/// without swap (secret-protection-core's `restart_without_swap`, with a scope of its own name),
+/// as a page written before such a limit could still leave, unless its group or one above it may
+/// limit its memory, which the new scope would not ([`scope_limits_memory`]). Where that is not
+/// done, swap that secret-protection-core finds encrypted or in memory is accepted, and any other
+/// is for the person to decide, which [`ask_about_swap`] asks after the checks at start.
 pub(crate) fn keep_off_swap() -> Result<(), Failure> {
     if cfg!(target_os = "linux") {
         let swap = if !any_swap() {
             Swap::NotOnDisk
-        } else if secret_protection_core::swap_forbidden() {
+        } else if secret_protection_core::swap_forbidden()
+            || !scope_limits_memory()
+                && secret_protection_core::restart_without_swap(IN_SCOPE) == NoSwap::Forbidden
+        {
             Swap::Forbidden
         } else {
-            restart_without_swap();
             let areas = match secret_protection_core::unencrypted_swap() {
                 Ok(areas) => areas
                     .iter()
@@ -536,6 +526,60 @@ pub(crate) fn keep_off_swap() -> Result<(), Failure> {
     Ok(())
 }
 
+/// Whether the control group this process runs in, or one above it, may limit its memory: a cgroup
+/// v2 `memory.max` or `memory.high` other than "max", as a scope or a slice started with a memory
+/// limit has. The scope of its own that [`keep_off_swap`] would start lies under the root slice of
+/// the user's systemd, outside those groups, so it starts none where one has a limit, nor where
+/// that cannot be read: the group under the last cgroup2 mount of the hierarchy's root in
+/// mountinfo, which must list this process, and each group above it, the whole hierarchy only in
+/// the first cgroup namespace, whose number the kernel fixes; v1's memory controller counts as a
+/// limit. A group without the files has no limit.
+fn scope_limits_memory() -> bool {
+    let read = |path: &std::path::Path| std::fs::read_to_string(path);
+    let (Ok(membership), Ok(mounts)) = (
+        read("/proc/self/cgroup".as_ref()),
+        read("/proc/self/mountinfo".as_ref()),
+    ) else {
+        return true;
+    };
+    let v1_memory = membership.lines().any(|line| {
+        (line.split(':').nth(1)).is_some_and(|names| names.split(',').any(|name| name == "memory"))
+    });
+    // PROC_CGROUP_INIT_INO: a namespace of its own shows a part of the hierarchy as all of it.
+    let first_namespace = std::fs::read_link("/proc/self/ns/cgroup")
+        .is_ok_and(|link| link.as_os_str() == "cgroup:[4026531835]");
+    let group = membership.lines().find_map(|line| line.strip_prefix("0::"));
+    let below = group
+        .filter(|group| first_namespace && !v1_memory && !group.contains("/.."))
+        .and_then(|group| std::path::Path::new(group).strip_prefix("/").ok());
+    // A line of mountinfo: ID, parent, device, root, mount point and options, " - ", then the type.
+    let point = mounts.lines().rev().find_map(|line| {
+        let (fields, kind) = line.split_once(" - ")?;
+        let mut fields = fields.split(' ').skip(3);
+        let (root, point) = (fields.next()?, fields.next()?);
+        (root == "/" && kind.starts_with("cgroup2 ")).then_some(point)
+    });
+    let (Some(below), Some(point)) = (below, point) else {
+        return true;
+    };
+    let folder = std::path::Path::new(point).join(below);
+    let own = std::process::id().to_string();
+    if !read(&folder.join("cgroup.procs")).is_ok_and(|procs| procs.lines().any(|pid| pid == own)) {
+        return true;
+    }
+    folder
+        .ancestors()
+        .take(below.components().count() + 1)
+        .any(|level| {
+            ["memory.max", "memory.high"]
+                .iter()
+                .any(|file| match read(&level.join(file)) {
+                    Ok(limit) => limit.trim() != "max",
+                    Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+                })
+        })
+}
+
 /// Whether any swap is in use, on a disk or in memory, as /proc/swaps lists it after its heading;
 /// a list that cannot be read counts as swap.
 fn any_swap() -> bool {
@@ -556,38 +600,6 @@ pub(crate) fn ask_about_swap() -> Result<(), Failure> {
         let _ = SWAP.set(Swap::Allowed);
     }
     Ok(())
-}
-
-/// Starts this program again, with the same arguments and terminal, in a scope without swap.
-/// Returns where that cannot be done: a first scope tries it, as the program is gone once
-/// systemd-run has taken its place.
-fn restart_without_swap() {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        use std::process::{Command, Stdio};
-        let scope = || {
-            let mut command = Command::new(SYSTEMD_RUN);
-            command.args(NO_SWAP_SCOPE);
-            command
-        };
-        let works = std::env::var_os(IN_SCOPE).is_none()
-            && scope()
-                .arg("/bin/true")
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
-                .is_ok_and(|status| status.success());
-        if let (true, Ok(program)) = (works, std::env::current_exe()) {
-            // Comes back only if the start failed.
-            let _ = scope()
-                .arg(program)
-                .args(std::env::args_os().skip(1))
-                .env(IN_SCOPE, "1")
-                .exec();
-        }
-    }
 }
 
 #[cfg(test)]

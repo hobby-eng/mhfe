@@ -104,14 +104,19 @@ usual 8 MiB limit cannot hold the default 2 GiB. Stored Argon2 blocks can make p
 cheap to test, so protecting just the typed password is insufficient.
 
 On Linux, a command handling secrets tries to forbid swap before reading them. With any swap, zram
-included, it restarts in a systemd user scope with `MemorySwapMax=0`, and secret-protection-core
-reads that limit back (`swap_forbidden`). This requires a systemd user session and covers the
-process's stack, heap and work area. If it cannot forbid swap, secret-protection-core's
-`unencrypted_swap` decides: swap on dm-crypt, also under LVM or RAID, and zram without disk
-writeback are accepted. Any other swap, or swap it cannot identify, requires confirmation, and a
-command without a terminal stops. With swap forbidden, insufficient RAM can cause the system to kill
-the process. The limit is read once, before the first secret; the user's other programs can lift it
-in the user's systemd afterwards.
+included, secret-protection-core's `restart_without_swap` starts it again in a systemd user scope
+of its own name with `MemorySwapMax=0`, which systemd removes when it ends, and reads that limit
+back, also where snap's mounts sit in the process's cgroup paths. This requires a systemd user
+session and covers the process's stack, heap and work area. A command whose control group, or one
+above it, limits its memory, as one started with `systemd-run -p MemoryMax=…` or in a slice with
+such a limit, is not started again, as the new scope would leave that limit behind; nor is one
+that cannot read all its groups, as in a cgroup namespace of its own. The check below decides
+there. If it cannot forbid swap,
+secret-protection-core's `unencrypted_swap` decides: swap on dm-crypt, also under LVM or RAID, and
+zram without disk writeback are accepted. Any other swap, or swap it cannot identify, requires
+confirmation, and a command without a terminal stops. With swap forbidden, insufficient RAM can
+cause the system to kill the process. The limit is read once, before the first secret; the user's
+other programs can lift it in the user's systemd afterwards.
 
 On Linux and Windows a command also limits the memory it may use for its data to what the computer
 had free at its start plus 256 MiB: a runaway allocation then ends it rather than pushing memory
