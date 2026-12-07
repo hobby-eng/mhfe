@@ -2,11 +2,11 @@
 //! the private screen, Ctrl+C, the check word, the word hints and the passwords after the first
 //! of a recovery.
 
-use super::session::{Session, Start, capped_here, contains, count, find, rfind};
+use super::session::{Session, Start, contains, count, find, rfind};
 use super::text::typed_echo;
 use super::{
-    BACKSPACE, CANCELLED, CTRL_C, CTRL_U, ENTER, ENTER_PRIVATE, LEAVE_PRIVATE, LIST_SHOWN,
-    MEMORY_REFUSED, NOT_ENOUGH_RESOURCES, SECRET, container, ensure, join,
+    BACKSPACE, CANCELLED, CONTAINER_ASKED, CTRL_C, CTRL_U, DECRYPTING, ENTER, ENTER_PRIVATE,
+    LEAVE_PRIVATE, LIST_SHOWN, MEMORY_SHORT, NOT_ENOUGH_RESOURCES, SECRET, container, ensure, join,
 };
 use crate::Failure;
 
@@ -90,20 +90,44 @@ pub(super) fn run() -> Result<(), Failure> {
     );
     the_check_word_repairs_only_on_choice()?;
     words_are_hinted_as_they_are_typed()?;
-    decrypt_takes_more_passwords_off_the_record()
+    decrypt_takes_more_passwords_off_the_record()?;
+    one_password_without_a_private_screen()?;
+    one_password_for_a_stated_short_length()?;
+    a_capped_address_space_is_refused_at_once()
+}
+
+/// Where the address space cannot hold memory level 0's 2 GiB, as under a cap on Linux, `mhfe
+/// decrypt` is refused before its first question, with exit code 4: the free memory it is told
+/// counts that limit, so no secret is typed for work that cannot run.
+fn a_capped_address_space_is_refused_at_once() -> Result<(), Failure> {
+    if !cfg!(target_os = "linux") {
+        return Ok(());
+    }
+    let label = "decrypt, capped address space";
+    let mut session = Session::start(Start {
+        capped: true,
+        ..Start::of(&["decrypt", "--pim", "0"])
+    })?;
+    session.wait(MEMORY_SHORT)?;
+    ensure(session.drain_until_exit(10), || {
+        format!("{label}: the refusal did not end the tool")
+    })?;
+    session.ends_with(NOT_ENOUGH_RESOURCES, label)?;
+    ensure(!contains(&session.output, CONTAINER_ASKED), || {
+        format!("{label}: a question came before the refusal")
+    })?;
+    println!("decrypt, capped address space: refused before the first question, exit code 4");
+    Ok(())
 }
 
 /// `mhfe decrypt` at a terminal asks every question before the work. After the first password it
 /// asks about the BIP39 passphrase of a 24-word container (AUD-047-SEC002), then whether to
 /// recover now or to add another: 2 asks for the settings of another, Enter keeps the first's,
-/// then for the password, after which the question counts two, and Enter goes on to the memory
-/// reservation. The main screen then records one password, however many were typed
-/// (AUD-007-SEC005). On Linux the capped run stops at the memory reservation; elsewhere Ctrl+C
-/// ends it at the last question.
+/// then for the password, after which the question counts two. Ctrl+C ends it at that question.
+/// The main screen then records one password, however many were typed (AUD-007-SEC005).
 fn decrypt_takes_more_passwords_off_the_record() -> Result<(), Failure> {
     let label = "decrypt, two passwords";
-    let capped = capped_here();
-    let mut session = Session::capped(&["decrypt", "--pim", "0"])?;
+    let mut session = Session::of(&["decrypt", "--pim", "0"])?;
     session.at_password_prompt()?;
     session.answer(
         &join(&[SECRET, ENTER]),
@@ -119,22 +143,14 @@ fn decrypt_takes_more_passwords_off_the_record() -> Result<(), Failure> {
         &join(&[SECRET, b"2", ENTER]),
         &[ANOTHER_ASKED, TWO_TYPED, LIST_SHOWN],
     )?;
-    ensure(!contains(&session.output, MEMORY_REFUSED), || {
-        format!("{label}: memory was reserved before every question")
+    ensure(!contains(&session.output, DECRYPTING), || {
+        format!("{label}: the work started before every question")
     })?;
-    if capped {
-        session.answer(ENTER, &[MEMORY_REFUSED])?;
-        ensure(session.drain_until_exit(10), || {
-            format!("{label}: the refusal did not end the tool")
-        })?;
-        session.ends_with(NOT_ENOUGH_RESOURCES, label)?;
-    } else {
-        session.answer(CTRL_C, &[b"Cancelled"])?;
-        ensure(session.drain_until_exit(10), || {
-            format!("{label}: Ctrl+C did not end the tool")
-        })?;
-        session.ends_with(CANCELLED, label)?;
-    }
+    session.answer(CTRL_C, &[b"Cancelled"])?;
+    ensure(session.drain_until_exit(10), || {
+        format!("{label}: Ctrl+C did not end the tool")
+    })?;
+    session.ends_with(CANCELLED, label)?;
     let summary = session.summary();
     ensure(count(summary, PASSWORD_RECORDED) == 1, || {
         format!("{label}: the summary does not record exactly one password")
@@ -151,38 +167,25 @@ fn decrypt_takes_more_passwords_off_the_record() -> Result<(), Failure> {
         "decrypt: another password and its settings on choice, the passphrase before the work, \
          one password in the summary"
     );
-    if capped {
-        one_password_without_a_private_screen()?;
-        one_password_for_a_stated_short_length()?;
-    }
     Ok(())
 }
 
 /// `mhfe decrypt --words 12` on a 24-word container takes one password and asks nothing more: its
 /// built-in check refuses every other password, and no 24-word reading comes out for the 16-bit
-/// check's passphrase (AUD-047-SEC001, AUD-047-ARC002). The capped run stops at the memory
-/// reservation.
+/// check's passphrase (AUD-047-SEC001, AUD-047-ARC002): the work starts at once, and Ctrl+C stops
+/// it there.
 fn one_password_for_a_stated_short_length() -> Result<(), Failure> {
     let label = "decrypt --words 12";
-    let mut session = Session::capped(&["decrypt", "--pim", "0", "--words", "12"])?;
+    let mut session = Session::of(&["decrypt", "--pim", "0", "--words", "12"])?;
     session.at_password_prompt()?;
-    session.answer(&join(&[SECRET, ENTER]), &[MEMORY_REFUSED])?;
-    stopped_without(
-        &mut session,
-        label,
-        &[ANOTHER_ASKED, SOURCE_PASSPHRASE_ASKED],
-    )?;
+    session.stop_at_the_work(&join(&[SECRET, ENTER]), DECRYPTING, label)?;
+    never_asked(&session, label, &[ANOTHER_ASKED, SOURCE_PASSPHRASE_ASKED])?;
     println!("decrypt --words 12: one password, no question about another or the passphrase");
     Ok(())
 }
 
-/// A capped run of `mhfe decrypt` stopped at the memory reservation, with exit code 4, having
-/// never asked any of `questions`.
-fn stopped_without(session: &mut Session, label: &str, questions: &[&[u8]]) -> Result<(), Failure> {
-    ensure(session.drain_until_exit(10), || {
-        format!("{label}: the refusal did not end the tool")
-    })?;
-    session.ends_with(NOT_ENOUGH_RESOURCES, label)?;
+/// A run of `mhfe decrypt`, stopped at its work, that never asked any of `questions`.
+fn never_asked(session: &Session, label: &str, questions: &[&[u8]]) -> Result<(), Failure> {
     match questions
         .iter()
         .find(|question| contains(&session.output, question))
@@ -197,14 +200,13 @@ fn stopped_without(session: &mut Session, label: &str, questions: &[&[u8]]) -> R
 
 /// `mhfe decrypt` where no private screen can be opened, as with TERM=dumb, takes one password
 /// without the question about another, asks about the passphrase, numbered, and goes on to the
-/// memory reservation, where the capped run stops. The container, typed with a character taken
-/// back, shows once Enter is pressed, with none of the control sequences that would redraw it,
-/// which a dumb terminal shows as text (AUD-053-UI002).
+/// work, which Ctrl+C stops. The container, typed with a character taken back, shows once Enter is
+/// pressed, with none of the control sequences that would redraw it, which a dumb terminal shows as
+/// text (AUD-053-UI002).
 fn one_password_without_a_private_screen() -> Result<(), Failure> {
     let label = "decrypt, TERM=dumb";
     let mut session = Session::start(Start {
         term: "dumb",
-        capped: true,
         ..Start::of(&["decrypt", "--pim", "0"])
     })?;
     session.wait(super::CONTAINER_ASKED)?;
@@ -224,8 +226,8 @@ fn one_password_without_a_private_screen() -> Result<(), Failure> {
         &join(&[SECRET, ENTER]),
         &[SOURCE_PASSPHRASE_ASKED, b"Choice [1]: "],
     )?;
-    session.answer(b"1\r", &[MEMORY_REFUSED])?;
-    stopped_without(&mut session, label, &[ANOTHER_ASKED])?;
+    session.stop_at_the_work(b"1\r", DECRYPTING, label)?;
+    never_asked(&session, label, &[ANOTHER_ASKED])?;
     println!("decrypt, TERM=dumb: one password, no question about another");
     Ok(())
 }

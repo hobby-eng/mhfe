@@ -8,10 +8,10 @@
 //! screen, and the main screen gets only the summary, when the command ends. Most cases drive
 //! `mhfe check --fingerprint --pim 0`, which reads the container on a step of its own, taken at
 //! once, then the container password on another, and stop the tool before a fingerprint is given,
-//! so no memory is reserved; the PIM given skips the question of the settings. On Linux some runs
-//! get an address space too small for the 2 GiB of memory level 0: whatever they ask comes before
-//! the memory is reserved, and the reservation is refused before Argon2 runs, with exit code 4;
-//! elsewhere they stop at the last question instead.
+//! so no memory is reserved; the PIM given skips the question of the settings. A run that must go on
+//! to the long work does, at memory level 0, and Ctrl+C, or SIGINT for a script, stops it as its
+//! first stage shows. On Linux a run with an address space too small for level 0's 2 GiB is
+//! refused before its first question, as the free memory it is told counts that limit.
 //!
 //! What it checks, case by case, is said in the documentation of each case's function and in the
 //! line each prints when it passes:
@@ -117,8 +117,12 @@ const CONTAINER_ASKED: &[u8] = b"as many as your original seed phrase";
 /// A synthetic password and a public passphrase: BIP39's test vectors'.
 const SECRET: &[u8] = texts::SECRET.as_bytes();
 const PUBLIC_PASSPHRASE: &[u8] = b"TREZOR";
-/// What a run stopped at the memory reservation says, before Argon2.
-const MEMORY_REFUSED: &[u8] = b"could not reserve 2 GiB of memory for Argon2";
+/// What a command refused at start for want of memory says, before its first question.
+const MEMORY_SHORT: &[u8] = b"This memory level needs 2 GiB of memory, but only";
+/// The first stage of a recovery's long work, as its progress names it.
+const DECRYPTING: &[u8] = b"Decrypting";
+/// The first stage of an encryption's long work.
+const ENCRYPTING: &[u8] = b"Encrypting";
 /// A key the menu and the lists ignore; it appears nowhere in what they print.
 const IGNORED_KEY: &[u8] = b"Z";
 /// The question about the wallet's BIP39 passphrase of `mhfe rekey`, and its two answers.

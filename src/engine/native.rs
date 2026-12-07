@@ -3,18 +3,19 @@
 
 use mhfe_core::{NativeArgon2, WorkFactor};
 
-use super::{error_of, ffi};
+use super::error_of;
 use crate::suite::{memory_bytes, require_level};
 use crate::MhfeError;
 
 /// The highest memory level this build supports: every level, since native builds are 64-bit.
 pub const HIGHEST_MEMORY_LEVEL: u32 = WorkFactor::MAX_MEMORY_LEVEL;
 
-/// Free memory as the operating system reports it, or `None` where it gives no figure. On Linux
-/// this is the lower of the computer's figure and the room left in the process's control group,
-/// such as a container's memory limit.
+/// Free memory as the operating system reports it, or `None` where it gives no figure:
+/// secret-protection-core's estimate, the least of the computer's free memory and the room left
+/// under each limit the process is in, such as a container's control group on Linux or a job on
+/// Windows.
 pub fn available_memory_bytes() -> Option<u64> {
-    ffi::available_memory_bytes()
+    secret_protection_core::available_memory()
 }
 
 /// Checks, without allocating anything, that this build and computer can run `work`: the memory

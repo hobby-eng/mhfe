@@ -42,11 +42,6 @@ pub(crate) fn error_of(error: mhfe_core::Error, bytes: u64) -> MhfeError {
 
 #[cfg(all(feature = "browser-core", target_arch = "wasm32"))]
 pub mod browser;
-// Read by ffi.rs on Linux only, where containers and systemd units limit memory per group.
-#[cfg(target_os = "linux")]
-mod cgroup;
-#[cfg(not(target_arch = "wasm32"))]
-mod ffi;
 #[cfg(any(
     not(target_arch = "wasm32"),
     all(feature = "browser-core", target_arch = "wasm32")

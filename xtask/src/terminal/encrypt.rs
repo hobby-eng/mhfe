@@ -5,14 +5,12 @@
 use nix::sys::signal::Signal;
 
 use super::password::shown_privately;
-use super::session::{
-    Session, Start, capped_here, code, contains, find, rfind, run_plainly, shown,
-};
+use super::session::{Session, Start, code, contains, find, rfind, run_plainly, shown};
 use super::{
-    BAD_CHECKSUM, CANCELLED, CLEAR, CONTAINER_ASKED, CTRL_C, DOWN, ENTER, ENTER_PRIVATE, ESCAPE,
-    IGNORED_KEY, INVALID_INPUT, LEAVE_PRIVATE, LIST_SHOWN, MEMORY_REFUSED, NOT_ENOUGH_RESOURCES,
-    NUMBERED_PROMPT, PASSPHRASE_ASKED, PASSPHRASE_RECORD, REPAIR_ASKED, SECRET, UP, WRITE_IT_DOWN,
-    container, ensure, join, phrase,
+    BAD_CHECKSUM, CANCELLED, CLEAR, CONTAINER_ASKED, CTRL_C, DOWN, ENCRYPTING, ENTER,
+    ENTER_PRIVATE, ESCAPE, IGNORED_KEY, INVALID_INPUT, LEAVE_PRIVATE, LIST_SHOWN, NUMBERED_PROMPT,
+    PASSPHRASE_ASKED, PASSPHRASE_RECORD, REPAIR_ASKED, SECRET, UP, WRITE_IT_DOWN, container,
+    ensure, join, phrase,
 };
 use crate::Failure;
 
@@ -251,13 +249,11 @@ fn made_words(output: &[u8]) -> Option<Vec<u8>> {
 
 /// `mhfe encrypt` offers a password made by MHFE: five dice words are shown once on a private
 /// screen, then typed back from the copy; a wrong copy shows the password again, the right one
-/// goes on. The summary records the kind and strength, never the words. On Linux the capped run
-/// then stops at the memory reservation, before Argon2; elsewhere Ctrl+C ends it at the
-/// reservation's place.
+/// goes on to the work, which Ctrl+C stops. The summary records the kind and strength, never the
+/// words.
 fn a_made_password_is_typed_back() -> Result<(), Failure> {
-    let capped = capped_here();
     let arguments = ["encrypt", "--pim", "0"];
-    let mut session = Session::capped(&arguments)?;
+    let mut session = Session::of(&arguments)?;
     session.wait(b"seed phrase: ")?;
     let typed = format!("{}\r", phrase());
     session.answer(typed.as_bytes(), &[b"How long should", LIST_SHOWN])?;
@@ -279,23 +275,7 @@ fn a_made_password_is_typed_back() -> Result<(), Failure> {
         &[NOT_AS_SHOWN, b"Write it down now"],
     )?;
     session.answer(ENTER, &[TYPED_BACK_ASKED])?;
-    if capped {
-        session.answer(&join(&[&made, b"\r"]), &[MEMORY_REFUSED])?;
-    } else {
-        session.answer(&join(&[&made, b"\r"]), &[b"Encrypting"])?;
-        session.answer(CTRL_C, &[b"Cancelled"])?;
-    }
-    ensure(session.drain_until_exit(10), || {
-        "made password: it did not end".to_owned()
-    })?;
-    session.ends_with(
-        if capped {
-            NOT_ENOUGH_RESOURCES
-        } else {
-            CANCELLED
-        },
-        "made password",
-    )?;
+    session.stop_at_the_work(&join(&[&made, b"\r"]), ENCRYPTING, "made password")?;
     let summary = session.summary();
     ensure(contains(summary, MADE_RECORDED), || {
         "made password: no record of it".to_owned()

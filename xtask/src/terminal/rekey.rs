@@ -2,13 +2,12 @@
 //! wallet's BIP39 passphrase, as a list with no default and as numbered answers.
 
 use super::password::shown_privately;
-use super::session::{Session, Start, capped_here, contains, count, find, rfind, shown};
+use super::session::{Session, Start, contains, count, find, rfind, shown};
 use super::text::{without_controls, without_hints, words};
 use super::{
-    ANY_PASSPHRASE_ASKED, CANCELLED, CLEAR, CONTAINER_ASKED, CTRL_C, DOWN, ENTER, ESCAPE,
-    HIGHLIGHT, KNOWN_PASSPHRASE_ASKED, LIST_SHOWN, MEMORY_REFUSED, NOT_ENOUGH_RESOURCES,
-    NUMBERED_PROMPT, PASSPHRASE_ASKED, PASSPHRASE_RECORD, PUBLIC_PASSPHRASE, SECRET, UP, container,
-    ensure, join,
+    ANY_PASSPHRASE_ASKED, CANCELLED, CLEAR, CONTAINER_ASKED, CTRL_C, DECRYPTING, DOWN, ENTER,
+    HIGHLIGHT, KNOWN_PASSPHRASE_ASKED, LIST_SHOWN, NUMBERED_PROMPT, PASSPHRASE_ASKED,
+    PASSPHRASE_RECORD, PUBLIC_PASSPHRASE, SECRET, UP, container, ensure, join,
 };
 use crate::Failure;
 
@@ -138,14 +137,11 @@ pub(super) fn has_no_default(
     })
 }
 
-/// Starts `mhfe rekey` for a phrase of `words` words, with the address space capped when
-/// `capped`, and answers up to the old container password.
-fn rekey_at_old_password(words: &str, capped: bool) -> Result<Session, Failure> {
+/// Starts `mhfe rekey` for a phrase of `words` words and answers up to the old container
+/// password.
+fn rekey_at_old_password(words: &str) -> Result<Session, Failure> {
     let arguments = ["rekey", "--pim", "0", "--words", words];
-    let mut session = Session::start(Start {
-        capped,
-        ..Start::of(&arguments)
-    })?;
+    let mut session = Session::of(&arguments)?;
     session.wait(CONTAINER_ASKED)?;
     session.answer(
         format!("{}\r", container()).as_bytes(),
@@ -177,7 +173,7 @@ fn asked_next(label: &str, session: &Session, since: usize, typed: &[u8]) -> Res
         ADDRESS_ASKED,
         FINGERPRINT_ASKED,
         ANY_PASSPHRASE_ASKED,
-        MEMORY_REFUSED,
+        DECRYPTING,
     ] {
         ensure(!contains(&session.output[..question], prompt), || {
             format!(
@@ -265,15 +261,14 @@ fn give_the_reference(
     }
 }
 
-/// The capped rekey went on to the long work and was refused its memory, before Argon2; returns
-/// the summary on the main screen.
-fn ended_before_argon2(label: &str, session: &mut Session) -> Result<Vec<u8>, Failure> {
-    // The refusal is written once, at the end; it may have been read with the last answer already.
-    session.wait_for(&[MEMORY_REFUSED], 10, Some(0))?;
+/// The rekey went on to the long work, whose first stage shows; Ctrl+C stops it there. Returns the
+/// summary on the main screen.
+fn stopped_at_the_work(label: &str, session: &mut Session) -> Result<Vec<u8>, Failure> {
+    session.answer(CTRL_C, &[b"Cancelled"])?;
     ensure(session.drain_until_exit(10), || {
-        format!("rekey, {label}: the refusal did not end the tool")
+        format!("rekey, {label}: Ctrl+C did not end the work")
     })?;
-    session.ends_with(NOT_ENOUGH_RESOURCES, &format!("rekey, {label}"))?;
+    session.ends_with(CANCELLED, &format!("rekey, {label}"))?;
     Ok(session.summary().to_vec())
 }
 
@@ -282,7 +277,6 @@ fn ended_before_argon2(label: &str, session: &mut Session) -> Result<Vec<u8>, Fa
 /// AUD-022-API004). Only a wallet with a passphrase is then asked for it, and only with an address
 /// or the fingerprint; it may not be empty there.
 fn asks_about_the_passphrase() -> Result<(), Failure> {
-    let capped = capped_here();
     let question = passphrase_question();
     // On a screen of its own, as every step.
     let asked: [&[u8]; 5] = [
@@ -333,7 +327,7 @@ fn asks_about_the_passphrase() -> Result<(), Failure> {
         };
         // Only a reference of the wallet is compared with a passphrase.
         let asks_for_it = has_one && matches!(kind, Kind::Address | Kind::Fingerprint);
-        let mut session = rekey_at_old_password(words, capped)?;
+        let mut session = rekey_at_old_password(words)?;
         let password = join(&[SECRET, b"\r"]);
         match confirmation {
             None => {
@@ -360,22 +354,16 @@ fn asks_about_the_passphrase() -> Result<(), Failure> {
                 &[&join(&[HIGHLIGHT, b" ", answer]), MARKED_HINT.as_bytes()],
             )?;
         }
-        if !capped {
-            session.answer(ESCAPE, &[b"Cancelled"])?;
-            session.ends_with(CANCELLED, &format!("rekey, {label}: Escape"))?;
-            println!("rekey, {label}: asked, none marked; Escape stops, exit code 130");
-            continue;
-        }
         // The passphrase belongs with the phrase, so it comes before the reference.
         if asks_for_it {
             session.answer(select, &[KNOWN_PASSPHRASE_ASKED])?;
             session.answer(b"\r", &[PASSPHRASE_REFUSED, KNOWN_PASSPHRASE_ASKED])?;
             let passphrase = join(&[PUBLIC_PASSPHRASE, b"\r"]);
-            give_the_reference(&mut session, kind, &passphrase, &[MEMORY_REFUSED])?;
+            give_the_reference(&mut session, kind, &passphrase, &[DECRYPTING])?;
         } else {
-            give_the_reference(&mut session, kind, select, &[MEMORY_REFUSED])?;
+            give_the_reference(&mut session, kind, select, &[DECRYPTING])?;
         }
-        let summary = ended_before_argon2(&label, &mut session)?;
+        let summary = stopped_at_the_work(&label, &mut session)?;
         if asks_for_it {
             ensure(!contains(&session.output, b"if it has none"), || {
                 format!("rekey, {label}: Enter for none")
@@ -415,11 +403,7 @@ fn asks_about_the_passphrase() -> Result<(), Failure> {
         };
         println!("rekey, {label}: asked first, none marked; {after}");
     }
-    if capped {
-        println!(
-            "rekey: one Passphrase record each, in the order asked; each stopped before Argon2"
-        );
-    }
+    println!("rekey: one Passphrase record each, in the order asked; each stopped at the work");
     Ok(())
 }
 
@@ -455,14 +439,11 @@ fn recorded_where_asked(
 /// A terminal that cannot redraw a list gets the question about the passphrase with numbered
 /// answers and a prompt without a default; an empty line, or a number out of range, is refused
 /// and the prompt asked again. A 12-word phrase has a built-in check, so the question follows the
-/// hidden old password. On Linux the capped run takes 2 and stops at the memory reservation,
-/// before Argon2; elsewhere Ctrl+C at the prompt ends it.
+/// hidden old password. 2 then goes on to the work, which Ctrl+C stops.
 fn a_dumb_terminal_numbers_the_answers() -> Result<(), Failure> {
-    let capped = capped_here();
     let arguments = ["rekey", "--pim", "0", "--words", "12"];
     let mut session = Session::start(Start {
         term: "dumb",
-        capped,
         ..Start::of(&arguments)
     })?;
     session.wait(CONTAINER_ASKED)?;
@@ -486,26 +467,13 @@ fn a_dumb_terminal_numbers_the_answers() -> Result<(), Failure> {
     for typed in [&b""[..], b"3"] {
         session.answer(&join(&[typed, b"\r"]), &[NUMBERED_REFUSED, NUMBERED_PROMPT])?;
     }
-    let (expected, ending) = if capped {
-        session.answer(b"2\r", &[MEMORY_REFUSED])?;
-        (
-            NOT_ENOUGH_RESOURCES,
-            "2 taken, stopped at the memory reservation",
-        )
-    } else {
-        session.answer(CTRL_C, &[b"Cancelled"])?;
-        (CANCELLED, "Ctrl+C at the prompt ends it")
-    };
-    ensure(session.drain_until_exit(10), || {
-        "rekey, TERM=dumb: the tool did not end".to_owned()
-    })?;
-    session.ends_with(expected, "rekey, TERM=dumb")?;
+    session.stop_at_the_work(b"2\r", DECRYPTING, "rekey, TERM=dumb")?;
     ensure(!contains(&session.output, SECRET), || {
         "rekey, TERM=dumb: the password was shown".to_owned()
     })?;
     println!(
         "rekey, TERM=dumb: numbered answers, \"Choice: \" without a default, the password hidden"
     );
-    println!("rekey, TERM=dumb: an empty line and a number out of range refused; {ending}");
+    println!("rekey, TERM=dumb: an empty line and a number out of range refused; 2 goes on");
     Ok(())
 }

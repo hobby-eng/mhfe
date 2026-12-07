@@ -3,11 +3,14 @@
 //! `mhfe check`.
 
 use super::password::shown_privately;
-use super::session::{Session, capped_here, code, contains, rfind, run_plainly, shown};
+use super::session::{Session, code, contains, rfind, run_plainly, run_plainly_to_the_work, shown};
 use super::{
-    CANCELLED, CONTAINER_ASKED, CTRL_C, INVALID_INPUT, LIST_SHOWN, MEMORY_REFUSED,
-    NOT_ENOUGH_RESOURCES, PUBLIC_PASSPHRASE, SECRET, container, ensure, join, phrase,
+    CANCELLED, CONTAINER_ASKED, CTRL_C, DECRYPTING, INVALID_INPUT, LIST_SHOWN, PUBLIC_PASSPHRASE,
+    SECRET, container, ensure, join, phrase,
 };
+
+/// The first stage of a search for missing words.
+const SEARCHING: &[u8] = b"Searching";
 use crate::Failure;
 
 /// The repair of a container phrase where it is read (container_repair::review in the tool): the
@@ -84,10 +87,9 @@ fn line(text: &[u8]) -> Vec<u8> {
     join(&[text, b"\r"])
 }
 
-/// A session of `mhfe check --pim 0`, capped where this system enforces the cap, up to the
-/// wallet's passphrase, which it asks after the password and before what to compare with.
+/// A session of `mhfe check --pim 0` up to the wallet's passphrase, which it asks after the password and before what to compare with.
 fn check_at_wallet_passphrase() -> Result<Session, Failure> {
-    let mut session = Session::capped(&["check", "--pim", "0"])?;
+    let mut session = Session::of(&["check", "--pim", "0"])?;
     session.wait(CONTAINER_ASKED)?;
     session.answer(&line(container().as_bytes()), &[b"Container password: "])?;
     session.answer(&line(SECRET), &[WALLET_PASSPHRASE_ASKED])?;
@@ -158,10 +160,8 @@ fn cancelled_at_password(session: &mut Session, label: &str) -> Result<Vec<u8>, 
 /// `mhfe check` asks for the wallet's BIP39 passphrase before what to compare with, and offers the
 /// phrase + passphrase check only after one was typed (AUD-010): with Enter for none the list
 /// leaves it out; with BIP39's public test passphrase it is the fourth answer, which goes on to
-/// the work. On Linux the capped run then stops at the memory reservation, with "Passphrase typed"
-/// in the summary; elsewhere Ctrl+C ends it at the list.
+/// the work, which Ctrl+C stops, with "Passphrase typed" in the summary.
 fn wallet_check_needs_a_passphrase() -> Result<(), Failure> {
-    let capped = capped_here();
     let mut session = check_at_wallet_passphrase()?;
     session.answer(b"\r", &[COMPARE_ASKED, LIST_SHOWN])?;
     let asked = rfind(&session.output, COMPARE_ASKED).unwrap_or(0);
@@ -175,16 +175,7 @@ fn wallet_check_needs_a_passphrase() -> Result<(), Failure> {
         &line(PUBLIC_PASSPHRASE),
         &[COMPARE_ASKED, WALLET_CHECK, LIST_SHOWN],
     )?;
-    if !capped {
-        session.ends_with(CANCELLED, "check, wallet check: Ctrl+C")?;
-        println!("check: the passphrase before the list, whose passphrase check needs one");
-        return Ok(());
-    }
-    session.answer(WALLET_CHECK_ENTRY, &[MEMORY_REFUSED])?;
-    ensure(session.drain_until_exit(10), || {
-        "check, wallet check: the refusal did not end the tool".to_owned()
-    })?;
-    session.ends_with(NOT_ENOUGH_RESOURCES, "check, wallet check")?;
+    session.stop_at_the_work(WALLET_CHECK_ENTRY, DECRYPTING, "check, wallet check")?;
     shown_privately("check, wallet check", &session.output, PUBLIC_PASSPHRASE)?;
     ensure(contains(session.summary(), b"Passphrase typed"), || {
         "check, wallet check: the passphrase was not recorded".to_owned()
@@ -266,7 +257,7 @@ fn repair_words_repair_where_a_container_is_read() -> Result<(), Failure> {
         &["check", "--stdin", "--repair", "--fingerprint"],
         &lines,
         false,
-        capped_here(),
+        false,
     )?;
     let exit = code(&result);
     ensure(exit == INVALID_INPUT, || {
@@ -287,8 +278,7 @@ fn repair_words_repair_where_a_container_is_read() -> Result<(), Failure> {
 
 /// A script of `mhfe decrypt --repair --passphrase-used yes` gives the container phrase, its card,
 /// the password and the original's BIP39 passphrase, one per line: without the last line the input
-/// ends at the passphrase, and with it the run goes on to the memory reservation, refused where the
-/// address space is capped.
+/// ends at the passphrase, and with it the run goes on to the work, which SIGINT stops.
 fn a_decrypt_script_gives_the_passphrase_after_the_password() -> Result<(), Failure> {
     const ARGUMENTS: [&str; 6] = [
         "decrypt",
@@ -313,17 +303,15 @@ fn a_decrypt_script_gives_the_passphrase_after_the_password() -> Result<(), Fail
         ),
         || format!("decrypt script, three lines: {}", shown(&result.stderr)),
     )?;
-    if capped_here() {
-        let four = join(&[&three, PUBLIC_PASSPHRASE, b"\n"]);
-        let result = run_plainly(&arguments, &four, false, true)?;
-        let exit = code(&result);
-        ensure(exit == NOT_ENOUGH_RESOURCES, || {
-            format!("decrypt script, four lines: exit code {exit}")
-        })?;
-        ensure(contains(&result.stderr, MEMORY_REFUSED), || {
-            format!("decrypt script, four lines: {}", shown(&result.stderr))
-        })?;
-    }
+    let four = join(&[&three, PUBLIC_PASSPHRASE, b"\n"]);
+    let result = run_plainly_to_the_work(&arguments, &four, DECRYPTING)?;
+    let exit = code(&result);
+    ensure(exit == CANCELLED, || {
+        format!(
+            "decrypt script, four lines: exit code {exit}: {}",
+            shown(&result.stderr)
+        )
+    })?;
     println!("decrypt script: with --repair the passphrase comes after the card and the password");
     Ok(())
 }
@@ -392,22 +380,13 @@ fn mhfe_repair_shows_the_repaired_container() -> Result<(), Failure> {
 }
 
 /// The question about the length offers detection last. In check, under the built-in check, it
-/// goes on to the work with the passphrase typed before the list, asking nothing more; on Linux
-/// the capped run stops at the memory reservation, elsewhere Ctrl+C ends it at the question. In
-/// rekey it asks how a 24-word phrase is confirmed, as for 24 words.
+/// goes on to the work with the passphrase typed before the list, asking nothing more, and Ctrl+C
+/// stops the work. In rekey it asks how a 24-word phrase is confirmed, as for 24 words.
 fn the_length_question_offers_detection_last() -> Result<(), Failure> {
-    let capped = capped_here();
     let mut session = check_at_wallet_passphrase()?;
     session.answer(b"\r", &[b"The container's built-in check", LIST_SHOWN])?;
     session.answer(b"3", &[LENGTH_ASKED, DETECT_OFFERED, LIST_SHOWN])?;
-    if capped {
-        session.answer(b"5", &[MEMORY_REFUSED])?;
-        ensure(session.drain_until_exit(10), || {
-            "check, detected: it did not end".to_owned()
-        })?;
-    } else {
-        session.answer(CTRL_C, &[b"Cancelled"])?;
-    }
+    session.stop_at_the_work(b"5", DECRYPTING, "check, detected")?;
     session.close()?;
     println!("check: the built-in check offers detection, then goes on with the passphrase typed");
 
@@ -486,8 +465,8 @@ fn two_missing_at_the_gap() -> Result<Session, Failure> {
 /// known: zero-12's decoy fingerprint finds its last word without a password, used only after
 /// "Use it"; a passphrase the container phrase does not have finds nothing, and the question
 /// comes again. Two missing words offer only the container's own wallet: its address, at the gap
-/// chosen, finds both; a gap of one's own is typed. "Not now" before a long search asks again; on
-/// Linux the capped run then takes the password and stops at the memory reservation.
+/// chosen, finds both; a gap of one's own is typed. "Not now" before a long search asks again;
+/// then the password goes on to the search, which Ctrl+C stops.
 fn a_search_finds_missing_words() -> Result<(), Failure> {
     let mut session = check_at_container()?;
     at_the_search(&mut session)?;
@@ -541,9 +520,8 @@ fn a_search_finds_missing_words() -> Result<(), Failure> {
     session.close()?;
     println!("search: a gap of one's own is typed, refused when it is not a number of addresses");
 
-    let capped = capped_here();
     let arguments = ["check", "--fingerprint", "--pim", "0"];
-    let mut session = Session::capped(&arguments)?;
+    let mut session = Session::of(&arguments)?;
     session.wait(CONTAINER_ASKED)?;
     at_the_search(&mut session)?;
     // "Not now" goes back to the question, not to the container phrase.
@@ -556,19 +534,8 @@ fn a_search_finds_missing_words() -> Result<(), Failure> {
         b"4",
         &[LONG_SEARCH_WARNED, b"Start the search?", LIST_SHOWN],
     )?;
-    if capped {
-        session.answer(b"1", &[b"Container password: "])?;
-        session.answer(&line(SECRET), &[MEMORY_REFUSED])?;
-        ensure(session.drain_until_exit(10), || {
-            "search, nothing known: the refusal did not end the tool".to_owned()
-        })?;
-        session.ends_with(NOT_ENOUGH_RESOURCES, "search, nothing known")?;
-    } else {
-        let (_, settings) = session.close()?;
-        ensure(settings == session.original, || {
-            "search, nothing known: terminal settings changed".to_owned()
-        })?;
-    }
+    session.answer(b"1", &[b"Container password: "])?;
+    session.stop_at_the_work(&line(SECRET), SEARCHING, "search, nothing known")?;
     println!("search: nothing known says how long it takes; \"Not now\" asks again");
     Ok(())
 }

@@ -447,34 +447,6 @@ fn leads_session() -> bool {
     }
 }
 
-/// The most memory this process may lock (RLIMIT_MEMLOCK), in bytes; `None` where it cannot be
-/// read, has no limit, or this is not Unix.
-pub(crate) fn lock_limit() -> Option<u64> {
-    #[cfg(unix)]
-    {
-        let mut limit = libc::rlimit {
-            rlim_cur: 0,
-            rlim_max: 0,
-        };
-        // SAFETY: getrlimit writes the struct, which lives for the call.
-        if unsafe { libc::getrlimit(libc::RLIMIT_MEMLOCK, &mut limit) } != 0
-            || limit.rlim_cur == libc::RLIM_INFINITY
-        {
-            return None;
-        }
-        #[allow(
-            clippy::useless_conversion,
-            reason = "rlim_t is u64 on Linux and macOS, but not on every Unix"
-        )]
-        let bytes = u64::from(limit.rlim_cur);
-        Some(bytes)
-    }
-    #[cfg(not(unix))]
-    {
-        None
-    }
-}
-
 /// A swap area through which memory could reach a disk unencrypted.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct SwapArea {

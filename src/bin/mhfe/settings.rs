@@ -387,7 +387,7 @@ fn show(work: WorkFactor, operation: Operation, asked: bool) {
     if locking != ComponentOutcome::Passed {
         style::fact(
             "Secrets",
-            locked_memory_text(locking, crate::protect::lock_limit()),
+            locked_memory_text(locking, secret_protection_core::lockable_bytes()),
         );
     }
     if crate::protect::swap() == Some(Swap::Allowed) {
@@ -411,16 +411,17 @@ fn show(work: WorkFactor, operation: Operation, asked: bool) {
 }
 
 /// Whether typed secrets are kept in locked memory, out of swap, as the library's memory-locking
-/// check finds it on a buffer of one typed line's size (mhfe::memory::LockProbe), with the most
-/// memory the process may lock when it is refused. A later buffer that cannot be locked is said
-/// when it is read (terminal::note_unlocked). The Argon2 work area is locked only where the limit
-/// holds all of it; swap on a disk is forbidden or asked about.
-fn locked_memory_text(outcome: ComponentOutcome, lock_limit: Option<u64>) -> String {
+/// check finds it on a buffer of one typed line's size (mhfe::memory::LockProbe), with how much
+/// more the process may lock when it is refused (secret-protection-core's `lockable_bytes`). A
+/// later buffer that cannot be locked is said when it is read (terminal::note_unlocked). The Argon2
+/// work area is locked only where the limit holds all of it; swap on a disk is forbidden or asked
+/// about.
+fn locked_memory_text(outcome: ComponentOutcome, lockable: Option<u64>) -> String {
     match outcome {
         ComponentOutcome::Passed => "kept in locked memory, out of swap".to_owned(),
         _ => {
-            let limit = lock_limit
-                .map(|bytes| format!(" (lock limit {})", byte_size(bytes)))
+            let limit = lockable
+                .map(|bytes| format!(" ({} more may be locked)", byte_size(bytes)))
                 .unwrap_or_default();
             paint(WARNING, format!("! not locked, may reach swap{limit}"))
         }
@@ -547,7 +548,7 @@ mod tests {
             "kept in locked memory, out of swap"
         );
         let refused = locked_memory_text(ComponentOutcome::Warning("x".to_owned()), Some(64 << 10));
-        assert!(refused.contains("! not locked, may reach swap (lock limit 64 KiB)"));
+        assert!(refused.contains("! not locked, may reach swap (64 KiB more may be locked)"));
         assert_eq!(byte_size(64 << 10), "64 KiB");
         assert_eq!(byte_size(8 << 20), "8 MiB");
         assert_eq!(byte_size(512), "512 bytes");

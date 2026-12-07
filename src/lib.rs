@@ -50,8 +50,8 @@
 //! # Ok::<(), mhfe::MhfeError>(())
 //! ```
 
-// Unsafe code is allowed in one module only, src/engine/ffi.rs, which calls the operating system.
-#![deny(unsafe_code)]
+// The library has no unsafe code: secret-protection-core makes the operating-system calls.
+#![forbid(unsafe_code)]
 
 /// `Display` and `Error` for a module's own error, whose text is that of the [`MhfeError`] it turns
 /// into, so that each text is written once.

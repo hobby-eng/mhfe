@@ -14,24 +14,18 @@ use nix::sys::termios::Termios;
 use nix::unistd::{Pid, read, write};
 
 use super::pty::{self, Pty};
-use super::{CTRL_C, container, ensure};
+use super::{CANCELLED, CTRL_C, container, ensure};
 use crate::Failure;
 
 /// The variables that turn colour on or off (src/bin/mhfe/style.rs); a run that is about colour
 /// sets the one it checks and passes none of the others on.
 const COLOUR_VARIABLES: [&str; 3] = ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE"];
-/// An address space of 1 GiB, too small for the 2 GiB that memory level 0 reserves for Argon2: a
-/// command that goes on to the long work is refused there, before Argon2 runs. Only Linux
-/// enforces this limit (RLIMIT_AS).
+/// An address space of 1 GiB, too small for the 2 GiB that memory level 0 reserves for Argon2. The
+/// free memory a command is told counts this limit (secret-protection-core's `available_memory`), so
+/// such a command is refused before its first question. Only Linux enforces it (RLIMIT_AS).
 const ADDRESS_SPACE_CAP: u64 = 1 << 30;
 /// How often the terminal is looked at while waiting.
 const TICK: u16 = 100;
-
-/// Whether this system enforces the address space limit, so that a capped run stops at the
-/// memory reservation.
-pub(crate) fn capped_here() -> bool {
-    cfg!(target_os = "linux")
-}
 
 /// The environment of the tool: NO_COLOR unless `colour`, and nothing else that turns colour on
 /// or off. A capable terminal unless `term` names another: the shell that runs the checks may
@@ -97,14 +91,6 @@ impl Session {
 
     pub(crate) fn of(arguments: &[&str]) -> Result<Self, Failure> {
         Self::start(Start::of(arguments))
-    }
-
-    /// A session whose address space is capped where this system enforces the cap.
-    pub(crate) fn capped(arguments: &[&str]) -> Result<Self, Failure> {
-        Self::start(Start {
-            capped: capped_here(),
-            ..Start::of(arguments)
-        })
     }
 
     pub(crate) fn start(start: Start<'_>) -> Result<Self, Failure> {
@@ -344,6 +330,23 @@ impl Session {
     }
 
     /// close(), and a failure unless the exit code is `code` and the terminal is as it was.
+    /// Answers `keys`, on which the command goes on to its long work, waits for `stage`, the first
+    /// stage of its progress, and stops the work there with Ctrl+C: it ends cancelled, exit code
+    /// 130, having reserved its memory and finished no round.
+    pub(crate) fn stop_at_the_work(
+        &mut self,
+        keys: &[u8],
+        stage: &[u8],
+        label: &str,
+    ) -> Result<(), Failure> {
+        self.answer(keys, &[stage])?;
+        self.answer(CTRL_C, &[b"Cancelled"])?;
+        ensure(self.drain_until_exit(10), || {
+            format!("{label}: Ctrl+C did not end the work")
+        })?;
+        self.ends_with(CANCELLED, label)
+    }
+
     pub(crate) fn ends_with(&mut self, code: i32, label: &str) -> Result<(), Failure> {
         let (got, settings) = self.close()?;
         ensure(got == code, || {
@@ -418,6 +421,57 @@ pub(crate) fn run_without_terminal(
     output_within(&mut command, data, limit)
 }
 
+/// Runs the tool as [`run_plainly`] does, without a cap, and stops it with SIGINT, as Ctrl+C would,
+/// once `stage`, the first stage of its long work, is on standard error: what it wrote until it
+/// ended. A run that ends before, or not within [`PLAIN_SECONDS`], fails.
+pub(crate) fn run_plainly_to_the_work(
+    arguments: &[&str],
+    data: &[u8],
+    stage: &[u8],
+) -> Result<Output, Failure> {
+    let mut command = Command::new(super::program());
+    command.args(arguments);
+    environment(&mut command, false, "xterm-256color");
+    let mut child = started_with(&mut command, data)?;
+    let stdout = collected(child.stdout.take());
+    // Standard error comes in pieces, so that the stage is seen while the tool runs.
+    let (pieces, received) = std::sync::mpsc::channel();
+    let stderr = child.stderr.take();
+    std::thread::spawn(move || {
+        if let Some(mut pipe) = stderr {
+            let mut piece = [0u8; 4096];
+            while let Ok(read @ 1..) = std::io::Read::read(&mut pipe, &mut piece) {
+                if pieces.send(piece[..read].to_vec()).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+    let mut stderr = Vec::new();
+    let mut stopped = false;
+    let status = ended_within(&mut child, PLAIN_SECONDS, |child| {
+        while let Ok(piece) = received.try_recv() {
+            stderr.extend_from_slice(&piece);
+        }
+        if !stopped && contains(&stderr, stage) {
+            let pid = Pid::from_raw(i32::try_from(child.id()).unwrap_or(i32::MAX));
+            let _ = kill(pid, Signal::SIGINT);
+            stopped = true;
+        }
+    })?;
+    while let Ok(piece) = received.recv_timeout(Duration::from_millis(500)) {
+        stderr.extend_from_slice(&piece);
+    }
+    ensure(stopped, || {
+        format!("the tool ended before its work: {}", shown(&stderr))
+    })?;
+    Ok(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr,
+    })
+}
+
 /// How long a run without a terminal may take, beyond which it counts as hung, unless its caller
 /// gives it longer.
 const PLAIN_SECONDS: u64 = 30;
@@ -429,6 +483,20 @@ pub(crate) fn output_within(
     data: &[u8],
     limit: u64,
 ) -> Result<Output, Failure> {
+    let mut child = started_with(command, data)?;
+    // Both outputs are read while the tool runs, so that neither pipe fills and stops it.
+    let stdout = collected(child.stdout.take());
+    let stderr = collected(child.stderr.take());
+    let status = ended_within(&mut child, limit, |_| {})?;
+    Ok(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+/// `command`, started with its standard streams in pipes and `data` written to its input.
+fn started_with(command: &mut Command, data: &[u8]) -> Result<Child, Failure> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -439,35 +507,37 @@ pub(crate) fn output_within(
         // A tool that ends early closes its side: what it did not read does not matter.
         let _ = stdin.write_all(data);
     }
-    // Both outputs are read while the tool runs, so that neither pipe fills and stops it.
-    let collect = |pipe: Option<Box<dyn std::io::Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            if let Some(mut pipe) = pipe {
-                let _ = pipe.read_to_end(&mut bytes);
-            }
-            bytes
-        })
-    };
-    let stdout = collect(
-        child
-            .stdout
-            .take()
-            .map(|pipe| Box::new(pipe) as Box<dyn std::io::Read + Send>),
-    );
-    let stderr = collect(
-        child
-            .stderr
-            .take()
-            .map(|pipe| Box::new(pipe) as Box<dyn std::io::Read + Send>),
-    );
+    Ok(child)
+}
+
+/// All that `pipe` gives, read on a thread of its own until it ends.
+fn collected(
+    pipe: Option<impl std::io::Read + Send + 'static>,
+) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
+}
+
+/// How `child` ended, within `limit` seconds, with `each` called on it before every look; a run
+/// that has not ended by then is ended and fails.
+fn ended_within(
+    child: &mut Child,
+    limit: u64,
+    mut each: impl FnMut(&mut Child),
+) -> Result<std::process::ExitStatus, Failure> {
     let end = Instant::now() + Duration::from_secs(limit);
-    let status = loop {
+    loop {
+        each(child);
         if let Some(status) = child
             .try_wait()
             .map_err(|error| Failure(error.to_string()))?
         {
-            break status;
+            return Ok(status);
         }
         if Instant::now() > end {
             let _ = child.kill();
@@ -475,12 +545,7 @@ pub(crate) fn output_within(
             return Err(Failure(format!("the tool did not end within {limit} s")));
         }
         std::thread::sleep(Duration::from_millis(50));
-    };
-    Ok(Output {
-        status,
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
-    })
+    }
 }
 
 /// The exit code of a run without a terminal.
