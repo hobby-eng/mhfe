@@ -30,6 +30,10 @@ use crate::exit::Failure;
 static REPORT: OnceLock<Isolation> = OnceLock::new();
 /// Whether [`enter`] closed every descriptor that the program starting this one left open.
 static INHERITED_CLOSED: AtomicBool = AtomicBool::new(false);
+/// The hold that keeps the system from sleeping, which [`enter`] takes for the life of the command
+/// where the system gives one: no hibernation then writes the command's memory, with its secrets,
+/// to a disk, and no computer is left asleep with them.
+static AWAKE: OnceLock<Option<secret_protection_core::KeepAwake>> = OnceLock::new();
 /// Whether [`enter`] opened the terminal of the private screen before the isolation, which refuses
 /// that open later (terminal.rs).
 static SCREEN_PREPARED: AtomicBool = AtomicBool::new(false);
@@ -75,18 +79,30 @@ const SANITIZER: &str = "MHFE_TEST_SANITIZER";
 
 /// Applies what this system offers against a secret leaving the process, for good, and keeps what
 /// reads back as holding. All of it takes a process of one thread (main.rs). Isolation leaves
-/// open descriptors usable, so those the process was started with are closed first; then the
-/// terminal of the private screen is opened, which the isolation would refuse later (terminal.rs).
+/// open descriptors usable, so those the process was started with are closed first; then the hold
+/// of sleep is taken and the terminal of the private screen opened, which the isolation would
+/// refuse later (terminal.rs).
 pub(crate) fn enter() {
     REPORT.get_or_init(|| {
         let kept = close_inherited();
+        // Taken before the isolation, which refuses the program that holds it on Linux; its pipe is
+        // one of the process's own descriptors then.
+        let awake = AWAKE
+            .get_or_init(|| secret_protection_core::KeepAwake::new("MHFE handles a secret").ok())
+            .as_ref()
+            .and_then(secret_protection_core::KeepAwake::channel);
         // Where standard error is no terminal there is no private screen to prepare.
         let screen = secret_protection_core::PrivateScreen::prepare()
             .ok()
             .flatten();
         SCREEN_PREPARED.store(screen.is_some(), Ordering::Relaxed);
         let report = Isolation::enter_with(options());
-        let expected: Vec<i32> = [0, 1, 2].into_iter().chain(kept).chain(screen).collect();
+        let expected: Vec<i32> = [0, 1, 2]
+            .into_iter()
+            .chain(kept)
+            .chain(screen)
+            .chain(awake)
+            .collect();
         INHERITED_CLOSED.store(only(&expected), Ordering::Relaxed);
         report
     });

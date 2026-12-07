@@ -118,6 +118,15 @@ confirmation, and a command without a terminal stops. With swap forbidden, insuf
 cause the system to kill the process. The limit is read once, before the first secret; the user's
 other programs can lift it in the user's systemd afterwards.
 
+A command that handles secrets keeps the system from sleeping after a time without use until it
+ends, where the system grants that hold, so that hibernation writes no image of its memory to a
+disk and no computer is left asleep with a secret: secret-protection-core's `KeepAwake`, a block
+inhibitor of logind on Linux, taken before isolation and named "MHFE handles a secret", a power
+assertion on macOS and a power request on Windows. On Linux its pipe to the program that holds it
+is, besides the standard streams and the terminal of the private screen, the one descriptor the
+check after isolation allows. Where the system grants no hold, as over SSH without a login session,
+the command goes on without one; a sleep the person starts goes ahead in any case.
+
 On Linux and Windows a command also limits the memory it may use for its data to what the computer
 had free at its start plus 256 MiB: a runaway allocation then ends it rather than pushing memory
 that holds secrets out to swap. No limit is set where free memory is unknown or above 64 GiB, as
