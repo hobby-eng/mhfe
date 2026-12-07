@@ -284,12 +284,13 @@ fn refusal_of(error: &clap::Error) -> String {
         // These name options and counts only.
         _ => return rendered,
     };
-    let tail = rendered
-        .lines()
-        .filter(|line| line.starts_with("Usage:") || line.starts_with("For more"))
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    format!("error: {message}\n\n{tail}\n")
+    // The usage from clap's own fields, never from the rendered text, which holds the argument as
+    // it was given: a line of it could look like the usage.
+    let usage = match error.get(ContextKind::Usage) {
+        Some(ContextValue::StyledStr(usage)) => format!("{}\n\n", usage.to_string().trim_end()),
+        _ => String::new(),
+    };
+    format!("error: {message}\n\n{usage}For more information, try '--help'.\n")
 }
 
 /// Isolates a command, sets what ends it and runs its checks at start, before it reads anything.
