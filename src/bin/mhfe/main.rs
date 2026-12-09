@@ -391,6 +391,30 @@ mod tests {
         }
     }
 
+    /// Every command and every option says what it does, in its help and so in
+    /// docs/CLI-REFERENCE.md, which `cargo xtask reference` writes from the help.
+    #[test]
+    fn every_command_and_option_has_a_description() {
+        use clap::CommandFactory;
+        let mut cli = Cli::command();
+        cli.build();
+        for command in cli.get_subcommands() {
+            let name = command.get_name();
+            assert!(
+                command.get_about().is_some(),
+                "mhfe {name} has no description"
+            );
+            for argument in command.get_arguments() {
+                let described = argument.get_help().is_some() || argument.get_long_help().is_some();
+                assert!(
+                    described,
+                    "mhfe {name} {} has no description",
+                    argument.get_id()
+                );
+            }
+        }
+    }
+
     /// Every command that reads a secret runs isolated and checks every part first; the self-test
     /// checks them itself, the fast mode, the only one out of isolation, its hashes, and the test
     /// tool none.

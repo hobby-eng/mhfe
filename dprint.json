@@ -17,6 +17,8 @@
     "canonical-output/",
     "canonical-output-*/",
     "dist/",
+    "docs/API-REFERENCE.md",
+    "docs/CLI-REFERENCE.md",
     "docs/audits/",
     "docs/measurements/",
     "target/",

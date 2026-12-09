@@ -33,6 +33,10 @@ cargo xtask cell-widths --check
 cargo xtask code-rules
 # The table of published rounds that the self-checks replay must be what the fixtures give.
 cargo xtask published-rounds --check
+# The API and command references must be what the sources, the declaration files and the help
+# give, every export and declaration must say what it does, and the guides must name only what
+# the references list.
+cargo xtask reference --check
 # package-release.sh refuses an unknown or repeated package before it builds or writes anything.
 cargo xtask package-release-args
 

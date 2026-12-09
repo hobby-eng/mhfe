@@ -1,7 +1,8 @@
 # Command-line reference
 
 Use the [README menu](../README.md#menu) to choose a task. This guide covers terminal input,
-wallet references, scripts and download checks. Run `mhfe <command> --help` for every option.
+wallet references, scripts and download checks. Run `mhfe <command> --help` for every option;
+the [command reference](CLI-REFERENCE.md) holds that help for every command.
 
 ## Command examples
 
@@ -261,7 +262,7 @@ mhfe --version
 
 Run `mhfe` to open the menu, then choose **Quit** or press Escape or q. A running command is
 cancelled with the keys in [Terminal input and cancellation](#terminal-input-and-cancellation).
-There is no separate `mhfe quit` command.
+There is no separate quit command.
 
 ### Browser fast mode
 

@@ -78,10 +78,15 @@ platform checks and signing. A local build alone does not establish reproducibil
 | `src/mhfe/published_rounds.rs`                 | `cargo xtask published-rounds` | Published vectors in `tests/spec/vectors/`             |
 | `src/bin/mhfe/cell_widths.rs`                  | `cargo xtask cell-widths`      | Unicode 18.0.0 data in `tests/fixtures/unicode18-ucd/` |
 | Rust-crate section of `THIRD_PARTY_NOTICES.md` | `cargo xtask licences`         | `Cargo.lock` and crate licences                        |
+| `docs/API-REFERENCE.md`                        | `cargo xtask reference`        | `src/`, `web/*.d.ts`                                   |
+| `docs/CLI-REFERENCE.md`                        | `cargo xtask reference`        | The help that `mhfe` prints                            |
 
 Each task accepts `--check` to compare without writing; `scripts/check.sh` runs those comparisons.
 Regenerate the round table when vectors change, the cell table when the password rule's Unicode
-version changes, and the licence list when dependencies change. The vectors and their independent
+version changes, the licence list when dependencies change, and the references when a public
+item, an export, a declaration or the help changes. The reference task also refuses an export or a
+declaration without its comment, and a name in code in [API.md](API.md) or [CLI.md](CLI.md) that
+the references do not list. The vectors and their independent
 checkers are maintained in the [specification repository](https://github.com/hobby-eng/mhfe-spec).
 
 ## Engines and dependencies

@@ -147,6 +147,7 @@ export type MhfeErrorCode =
 
 /** The errors every module class of the mhfe browser package rejects with. */
 export class MhfeError extends Error {
+  /** What went wrong, one of MhfeErrorCode, for a page to act on. */
   readonly code: MhfeErrorCode;
   /** For CALLBACK_FAILED, the error that the page's callback threw or its promise rejected with. */
   readonly cause?: unknown;
@@ -188,6 +189,7 @@ export interface MhfeComponentResult {
   id: string;
   /** The name a person reads, such as "Repair words (MHFE-REPAIR-1)". It names no coin. */
   label: string;
+  /** How the part came out. */
   outcome: MhfeComponentOutcome;
   /**
    * For any outcome but "passed": the reason, or the case that differed by its place, such as
@@ -200,6 +202,7 @@ export interface MhfeComponentResult {
 export interface MhfeSelfCheckReport {
   /** Whether no part failed; warnings and parts not available or not run do not fail it. */
   passed: boolean;
+  /** Which check made the report. */
   tier: MhfeSelfCheckTier;
   /** The package's release version, from the WebAssembly; null when no worker could run. */
   version: string | null;
@@ -215,8 +218,10 @@ export type MhfeSelfCheckProgress =
 
 /** What a long operation resolves to when cancel() stopped it: a cancel is no error. */
 export interface MhfeCancelled {
+  /** Always true. */
   readonly cancelled: true;
 }
+/** What a long operation resolves to when cancel() stopped it: `{ cancelled: true }`. */
 export const CANCELLED: MhfeCancelled;
 
 /**
@@ -277,13 +282,26 @@ export class MhfeModuleClass<Parameters> {
 
 /** The parts the module classes share; a page uses the classes, not these. */
 export class CompiledModule {
+  /** Keeps `wasm`; anything but bytes or a compiled module is a TypeError that names `name`. */
   constructor(wasm: Uint8Array | WebAssembly.Module, name: string);
+  /**
+   * The bytes or the module the page passed: the classes made with the same one share their
+   * self-check results on the page.
+   */
   readonly source: Uint8Array | WebAssembly.Module;
+  /** The compiled WebAssembly, compiled at the first call, which a worker receives as it is. */
   get(): Promise<WebAssembly.Module>;
 }
 
 /** The self-check of one class on its page; the classes use it, a page calls theirs. */
 export class PackageCheck {
+  /**
+   * `wasm` is the class's CompiledModule; `classFile` and `classBuildId` name the class file and
+   * its stamped build. `needs` lists what the class needs beyond workers and WebAssembly: "random"
+   * (crypto.getRandomValues) and "threads" (SharedArrayBuffer on an isolated page). `secrets` says
+   * whether the class encodes secrets; `identityOf(id)` tells apart parts whose outcome depends on
+   * more than the WebAssembly.
+   */
   constructor(options: {
     wasm: CompiledModule;
     classFile: string;

@@ -5,9 +5,11 @@ Start with the [main README](../README.md) for installation, the menu and each t
 | Document                                                    | What to use it for                                                                      |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [Command-line reference](CLI.md)                            | Terminal input, script answers, wallet references, exit codes and download verification |
+| [Command reference](CLI-REFERENCE.md)                       | Every command and option, as the program's help gives them                              |
 | [How MHFE works](HOW-IT-WORKS.md)                           | Container formats, recovery checks, hidden wallets, decoys and repair-card limits       |
 | [Security](../SECURITY.md)                                  | Reporting a vulnerability, secret memory, process isolation and browser limits          |
 | [Rust and WebAssembly API](API.md)                          | Library operations, callbacks, data types, outcomes and error codes                     |
+| [API reference](API-REFERENCE.md)                           | Every public item, export and declaration, generated from the sources                   |
 | [Browser package](BROWSER-PACKAGE.md)                       | Embedding the modules and presenting their results in a page                            |
 | [Building and checking MHFE](DEVELOPMENT.md)                | Source builds, tests, generated tables and implementation choices                       |
 | [Preparing a release](RELEASING.md)                         | Canonical builds, checksums, signatures and publication                                 |

@@ -24,6 +24,10 @@
 //! - `published-rounds [--check]`: writes `src/mhfe/published_rounds.rs` from the published
 //!   vectors in `tests/spec/vectors`; with `--check` it writes nothing and fails when the file
 //!   differs from what the fixtures give.
+//! - `reference [--check]`: writes `docs/API-REFERENCE.md` from the library's sources, its
+//!   WebAssembly bindings and the browser package's declaration files, and `docs/CLI-REFERENCE.md`
+//!   from the help the program prints; with `--check` it fails when either differs from them, or
+//!   when an export or a declaration says nothing of what it does.
 //! - `release-artifacts --test-binary`: prints the library's test binary, for
 //!   `scripts/check-release-artifacts.sh`.
 //! - `package-release-args`: checks that `scripts/package-release.sh` refuses a wrong package list
@@ -50,6 +54,7 @@ mod macho;
 mod metadata;
 mod package_release_args;
 mod published_rounds;
+mod reference;
 mod release_artifacts;
 #[cfg(unix)]
 mod terminal;
@@ -114,7 +119,8 @@ const USAGE: &str = "usage: cargo xtask <browser-check-page | browsers | \
                      macos-binary <program> | \
                      package-check [--full] | \
                      package-release-args | package-version | parity | \
-                     published-rounds [--check] | release-artifacts --test-binary | standalone | \
+                     published-rounds [--check] | reference [--check] | \
+                     release-artifacts --test-binary | standalone | \
                      target-dir | task-port <pid> | \
                      terminal [program] | wasm <step>>";
 
@@ -144,6 +150,8 @@ fn run(task: &str, arguments: &[String]) -> Result<(), Failure> {
         ("parity", []) => browser::parity::run(&root),
         ("published-rounds", []) => published_rounds::run(&root, false),
         ("published-rounds", [check]) if check == "--check" => published_rounds::run(&root, true),
+        ("reference", []) => reference::run(&root, false),
+        ("reference", [check]) if check == "--check" => reference::run(&root, true),
         ("release-artifacts", [mode]) if mode == "--test-binary" => release_artifacts::run(&root),
         ("package-release-args", []) => package_release_args::run(&root),
         ("package-version", []) => metadata::package_version(&root),

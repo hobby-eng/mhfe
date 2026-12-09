@@ -22,8 +22,11 @@ export const FAST_MODE: "fast";
 /** One lane after another; works everywhere, including a page opened as a file. */
 export const STANDARD_MODE: "standard";
 
+/** The way a client runs Argon2: FAST_MODE or STANDARD_MODE. */
 export type MhfeMode = typeof FAST_MODE | typeof STANDARD_MODE;
+/** The word counts of a BIP39 seed phrase and of a container. */
 export type WordCount = 12 | 15 | 18 | 21 | 24;
+/** The repair words a new container can get: none, or 2, 4, 6 or 8. */
 export type RepairWordCount = 0 | 2 | 4 | 6 | 8;
 
 /** runtime/worker.js and runtime/mhfe.wasm, with the core's two Argon2 builds. */
@@ -34,6 +37,7 @@ export interface MhfeSources extends MhfePackageParts {
   argon2SingleThreaded: string;
 }
 
+/** Where the rounds of an operation are, as `onProgress` receives it. */
 export interface MhfeProgress {
   /**
    * "encrypt" and "check" for an encryption, "recover" for a recovery or a hidden wallet,
@@ -46,6 +50,7 @@ export interface MhfeProgress {
   rounds: 12 | 24 | 36;
 }
 
+/** The password and settings that every operation on a container takes. */
 export interface MhfeSettings {
   /**
    * Password: ordinary single-line text or its UTF-8 bytes. Unpaired surrogates, control characters
@@ -65,19 +70,31 @@ export interface MhfeSettings {
   onProgress?: (progress: MhfeProgress) => void | Promise<void>;
 }
 
+/** The fixed values of the suites and the limits of the browser build, from parameters(). */
 export interface MhfeParameters {
   /** The package's release version, the same in every module. */
   version: string;
+  /** The identifier of the 24-word suite, MHFE-BIP39-256-EXPERIMENTAL-3. */
   suiteId: string;
+  /** The identifier of the same-length suite, MHFE-BIP39-LP-EXPERIMENTAL-4. */
   sameLengthSuiteId: string;
+  /** The rounds of one encryption or one recovery: 12. */
   rounds: number;
+  /** The highest PIM: 1023. */
   maxPim: number;
+  /** The highest memory level of the specification: 21 (3 TiB). */
   maxMemoryLevel: number;
+  /** The highest memory level a browser supports: 0 (2 GiB). */
   highestBrowserMemoryLevel: 0;
+  /** The word counts of a seed phrase: 12, 15, 18, 21 and 24. */
   wordCounts: WordCount[];
+  /** The phrase lengths that a 24-word container gives a built-in check: 12 to 21 words. */
   builtInCheckWordCounts: (12 | 15 | 18 | 21)[];
+  /** The sizes of a card of repair words: 2, 4, 6 and 8. */
   repairWordCounts: (2 | 4 | 6 | 8)[];
+  /** The card size suggested: 4 words, which repair four unreadable words or two wrong ones. */
   recommendedRepairWords: number;
+  /** For each card size `count`, how many unreadable words or how many wrong ones it repairs. */
   repairCapacities: { count: number; unreadable: number; wrong: number }[];
   /** The error codes after which a session of hidden wallets stays open for another password. */
   hiddenWalletRefusals: MhfeErrorCode[];
@@ -87,9 +104,11 @@ export interface MhfeParameters {
   argon2Parts: string[];
 }
 
+/** What readPhrase() tells of a seed phrase, before any password is asked. */
 export interface MhfePhraseFacts {
   /** The phrase with every word written out, for showing back to the user. */
   phrase: string;
+  /** Its word count. */
   words: WordCount;
   /**
    * Almost always empty. When it is not, automatic detection would not give this phrase on its
@@ -109,13 +128,20 @@ export interface MhfePhraseFacts {
   }[];
 }
 
+/** What readContainer() tells of a container phrase, before any password is asked. */
 export interface MhfeContainerFacts {
   /** The container with every word written out, for showing back to the user. */
   container: string;
+  /** Its word count. */
   words: WordCount;
+  /** The suite that its word count selects. */
   suiteId: string;
   /** The lengths its phrase can have: all five for 24 words, its own for a same-length one. */
   phraseLengths: WordCount[];
+  /**
+   * The phrase lengths whose recovery from it has a built-in check: 12 to 21 words for a 24-word
+   * container, none for a same-length one.
+   */
   builtInCheckLengths: (12 | 15 | 18 | 21)[];
   /**
    * For each phrase length, and "0" for the length detected, what confirms a recovery to encrypt
@@ -145,26 +171,48 @@ export type MhfeKeepItem =
 
 /** A new container whose check has passed. */
 export interface MhfeSealed {
+  /** The container phrase, every word in full. */
   container: string;
+  /** The suite of the container. */
   suiteId: string;
+  /** The master key fingerprint of the container's own words: not the wallet's. */
   containerFingerprint: string;
   /** Whether a recovery checks the phrase on its own: a 12- to 21-word phrase in 24 words. */
   builtInCheck: boolean;
+  /**
+   * As readPhrase() gives it: almost always empty; when it is not, detection would not give this
+   * phrase on its own, and the owner notes its word count.
+   */
   otherLengths: WordCount[];
   /** The repair words, made only once the check has passed; null without them. */
   repairWords: string | null;
+  /** The profile of the repair words, MHFE-REPAIR-1; null without them. */
   repairProfile: "MHFE-REPAIR-1" | null;
+  /**
+   * What the owner keeps to recover the phrase, in this order: the container phrase and the
+   * password, then where needed the passphrase, the repair words, the PIM, the memory level and the
+   * word count.
+   */
   keep: MhfeKeepItem[];
 }
 
+/** One seed phrase that a recovery read from the container. */
 export interface MhfeCandidate {
+  /** Its word count. */
   words: WordCount;
   /**
    * True when a 12- to 21-word phrase from a 24-word container passed its built-in check. Never
    * true for 24 words or for a same-length container, which have no check.
    */
   verified: boolean;
+  /**
+   * "verified": a 12- to 21-word phrase that passed its built-in check. "noBuiltInCheck": from a
+   * same-length container, which has none. "readAs24": read as 24 words by detection, so for a
+   * shorter original the password or a setting is wrong. "readAs24Chosen": read as 24 words, as
+   * stated.
+   */
   status: "verified" | "noBuiltInCheck" | "readAs24" | "readAs24Chosen";
+  /** The recovered seed phrase, every word in full. */
   phrase: string;
   /** The suite of the container, which its word count selected. */
   suiteId: string;
@@ -185,12 +233,14 @@ export interface MhfeCandidate {
   otherLengths: WordCount[];
 }
 
+/** What decrypt() recovered. */
 export interface MhfeRecovery {
   /**
    * "ambiguous" when several lengths passed their check, or one did beside 24 stated words:
    * show every candidate, the checked ones first.
    */
   kind: "phrase" | "ambiguous";
+  /** The phrases read, the checked ones first. */
   candidates: MhfeCandidate[];
 }
 
@@ -216,15 +266,21 @@ export type MhfeCoin =
 
 /** How far a search for missing words has come; `round` and `rounds` with the owner's wallet. */
 export interface MhfeSearchProgress {
+  /** Always "search". */
   stage: "search";
+  /** How many candidates have been compared. */
   candidate: number;
+  /** How many candidates there are. */
   candidates: number;
+  /** With the owner's wallet: the round of the current candidate's recovery that starts. */
   round?: number;
+  /** With the owner's wallet: the rounds of each candidate's recovery. */
   rounds?: number;
 }
 
 /** The result of a search for missing words. */
 export interface MhfeSearchResult {
+  /** Whether a candidate matched the reference. */
   found: boolean;
   /** The container phrase found, every word in full; null when no candidate matched. */
   container: string | null;
@@ -234,6 +290,7 @@ export interface MhfeSearchResult {
   words: { position: number; word: string }[];
   /** Where a matched address was found; null otherwise. */
   path: string | null;
+  /** How many candidates there were. */
   candidates: number;
 }
 
@@ -371,9 +428,13 @@ export type MhfeConfirmAgainAnswer =
       passphrase?: never;
     });
 
+/** A hidden wallet that open() recovered. */
 export interface MhfeHiddenWallet {
+  /** Its seed phrase, every word in full. */
   phrase: string;
+  /** Always 24: hidden wallets open on 24-word containers only. */
   words: 24;
+  /** The master key fingerprint of the phrase without a BIP39 passphrase. */
   fingerprintWithoutPassphrase: string;
 }
 
@@ -416,9 +477,13 @@ export interface MhfeSelfTestFault {
   message: string;
 }
 
+/** What selfTest() found on the published vectors of both suites. */
 export interface MhfeSelfTest {
+  /** Whether both vectors came out as published. */
   passed: boolean;
+  /** The suite 3 vector, encrypted, and whether the container came out as published. */
   suite3: { vector: string; asPublished: boolean };
+  /** The suite 4 vector, recovered, and whether the phrase came out as published. */
   suite4: { vector: string; asPublished: boolean };
   /**
    * The round of `fault`: where Argon2id's input or its key first differed from the published
@@ -438,8 +503,11 @@ export interface MhfeSelfTest {
  * runs at a time (BUSY otherwise); parameters, readPhrase and readContainer never wait.
  */
 export class MhfeClient {
+  /** Takes the package parts and the text of both Argon2 builds; it throws when one is missing. */
   constructor(sources: MhfeSources);
+  /** "fast" on a cross-origin isolated page, otherwise "standard". */
   mode(): MhfeMode;
+  /** 0: the highest memory level the build supports. Free memory is not measured. */
   maxSupportedMemLevel(): 0;
   /**
    * The quick self-check of the core, made once per page for each choice and awaited by every
@@ -467,12 +535,17 @@ export class MhfeClient {
   fullCheck(options?: {
     onProgress?: (progress: MhfeSelfCheckProgress) => void | Promise<void>;
   }): Promise<MhfeSelfCheckReport>;
+  /** The fixed values of the suites and the limits of the browser build; it never waits. */
   parameters(): Promise<MhfeParameters>;
   /**
    * The phrase reaches the worker as UTF-8 bytes, which the worker and the WebAssembly wipe after
    * use, as in encrypt(); a phrase with an unpaired surrogate is refused (INVALID_PASSWORD_TEXT).
    */
   readPhrase(phrase: string): Promise<MhfePhraseFacts>;
+  /**
+   * What a container phrase is, without a password: its words, its suite, the lengths its phrase
+   * can have and what confirms each. It never waits.
+   */
   readContainer(container: string): Promise<MhfeContainerFacts>;
   /**
    * Needs the password twice; after the password's own rules, a difference is refused with the
@@ -524,6 +597,11 @@ export class MhfeClient {
       passphrase?: MhfeSecret;
     },
   ): Promise<MhfeRecovery | MhfeCancelled>;
+  /**
+   * Rehearses a recovery against the wallet without showing the phrase: it recovers the container
+   * and compares what it reads with `reference`. Resolves with whether it matches, where, and the
+   * phrase's own checks from the same recovery, or to MhfeCancelled after cancel().
+   */
   check(
     options: MhfeSettings & {
       container: string;
@@ -639,6 +717,10 @@ export class MhfeClient {
       })
     | MhfeCancelled
   >;
+  /**
+   * Opens a session of hidden wallets on a 24-word container, with the main wallet's BIP39
+   * passphrase; the session's open() then recovers the wallet of each password.
+   */
   openHiddenWallets(options: {
     container: string;
     pim?: number;

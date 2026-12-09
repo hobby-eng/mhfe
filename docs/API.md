@@ -4,7 +4,8 @@ This reference covers the library built on mhfe-core, its WebAssembly exports an
 browser classes. It implements suite `MHFE-BIP39-256-EXPERIMENTAL-3` (24-word containers) and suite
 `MHFE-BIP39-LP-EXPERIMENTAL-4` (same-length containers for 12- to 21-word original seed phrases).
 Use the [README](../README.md) for commands and the [browser guide](BROWSER-PACKAGE.md) for
-embedding the JavaScript classes.
+embedding the JavaScript classes. The [API reference](API-REFERENCE.md), generated from the
+sources, lists every public item, export and declaration with its signature and documentation.
 
 | Section                             | Contents                                                        |
 | ----------------------------------- | --------------------------------------------------------------- |

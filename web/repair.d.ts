@@ -10,7 +10,9 @@ export {
 /** runtime/worker.js and runtime/mhfe.wasm. */
 export type MhfeRepairSources = MhfePackageParts;
 
+/** A card of repair words, from repairWords(). */
 export interface MhfeRepairCard {
+  /** The repair profile, MHFE-REPAIR-1. */
   profile: "MHFE-REPAIR-1";
   /** The repair words, one space apart. */
   words: string;
@@ -20,9 +22,11 @@ export interface MhfeRepairCard {
   repairsWrong: number;
 }
 
+/** A container phrase that repairContainer() repaired with its card. */
 export interface MhfeRepaired {
   /** The repaired container, every word in full. */
   container: string;
+  /** The master key fingerprint of the repaired container's own words: not the wallet's. */
   containerFingerprint: string;
   /** True when nothing needed a repair. */
   unchanged: boolean;
@@ -37,6 +41,7 @@ export interface MhfeRepaired {
   changes: { onCard: boolean; position: number; read: string | null; word: string }[];
 }
 
+/** What inspectContainer() reads in a container phrase as typed. */
 export interface MhfeContainerReading {
   /**
    * "container": valid as it stands. "marked": words typed as "?"; ask for the repair words at
@@ -52,16 +57,23 @@ export interface MhfeContainerReading {
 
 /** The module's fixed values, from parameters(). */
 export interface MhfeRepairParameters {
+  /** The package's release version, the same in every module. */
   version: string;
+  /** The repair profile, MHFE-REPAIR-1. */
   profile: "MHFE-REPAIR-1";
+  /** The sizes of a card: 2, 4, 6 and 8 words. */
   repairWordCounts: (2 | 4 | 6 | 8)[];
+  /** The card size suggested: 4 words, which repair four unreadable words or two wrong ones. */
   recommendedRepairWords: number;
+  /** For each card size `count`, how many unreadable words or how many wrong ones it repairs. */
   repairCapacities: { count: number; unreadable: number; wrong: number }[];
 }
 
 /** Every method returns a promise and reports every error by rejecting it. */
 export class MhfeRepair extends MhfeModuleClass<MhfeRepairParameters> {
+  /** Takes the package parts; it throws when one is missing. */
   constructor(sources: MhfeRepairSources);
+  /** Makes the card of `count` repair words for a container phrase. */
   repairWords(options: { container: string; count: 2 | 4 | 6 | 8 }): Promise<MhfeRepairCard>;
   /** "?" stands for a word that cannot be read. */
   repairContainer(options: { container: string; card: string }): Promise<MhfeRepaired>;

@@ -16,8 +16,17 @@ export type MhfeWalletSources = MhfePackageParts;
 
 /** The module's fixed values, from parameters(). */
 export interface MhfeWalletParameters {
+  /** The package's release version, the same in every module. */
   version: string;
+  /**
+   * The coins an address may belong to: the id that methods take, the name to show and the forms of
+   * its addresses.
+   */
   coins: { id: string; name: string; addressForms: string }[];
+  /**
+   * The bits of the phrase and passphrase check: 16, so a wrong passphrase passes about once in
+   * 65,536.
+   */
   walletCheckBits: number;
 }
 
@@ -25,9 +34,14 @@ export interface MhfeWalletParameters {
  * Every method returns a promise and reports every error by rejecting it.
  */
 export class MhfeWallet extends MhfeModuleClass<MhfeWalletParameters> {
+  /** Takes the package parts; it throws when one is missing. */
   constructor(sources: MhfeWalletSources);
   /** A 24-word phrase and a passphrase that is not empty; otherwise refused. */
   walletCheck(options: { phrase: string; passphrase: MhfeSecret }): Promise<boolean>;
+  /**
+   * The BIP32 master key fingerprint of the phrase with `passphrase`, eight hex digits; without
+   * one, or with "", that of the wallet without a passphrase.
+   */
   fingerprint(options: { phrase: string; passphrase?: MhfeSecret }): Promise<string>;
   /** The hint below a line of BIP39 words being typed, by the command-line tool's rule. */
   wordHints(options: { typed: MhfeSecret }): Promise<MhfeWordHint>;
