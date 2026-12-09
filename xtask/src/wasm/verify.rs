@@ -26,8 +26,12 @@ use super::{
 };
 use crate::{Failure, ensure};
 
-/// Where rustc puts the standard library's sources and its dependencies' itself.
+/// Where rustc puts the standard library's sources and its dependencies' itself: Rust 1.99 put
+/// the dependencies under `/rust/deps/`, Rust 1.100 under `/cargo/registry/` and a folder of
+/// RUSTC_REGISTRY_HASH hex digits (`by_rustc`).
 const REMAPPED_BY_RUSTC: [&str; 2] = ["/rustc/", "/rust/deps/"];
+const RUSTC_REGISTRY: &str = "/cargo/registry/";
+const RUSTC_REGISTRY_HASH: usize = 16;
 /// The Rust files whose strings hold the vectors of the wallet's and the rehearsal's checks.
 const KNOWN_ANSWERS: [&str; 2] = [
     "src/wallet/known_answers.rs",
@@ -175,20 +179,28 @@ fn check_paths(wasm: &[u8], root: &Path) -> Result<(), Failure> {
     ensure(!paths.is_empty(), || {
         format!("no source path is found in {WASM_FILE}")
     })?;
-    let foreign: Vec<&String> = paths
-        .iter()
-        .filter(|path| {
-            !REMAPPED_BY_RUSTC
-                .iter()
-                .any(|prefix| path.starts_with(prefix))
-        })
-        .collect();
+    let foreign: Vec<&String> = paths.iter().filter(|path| !by_rustc(path)).collect();
     ensure(foreign.is_empty(), || {
         format!("{WASM_FILE} names absolute source paths: {foreign:?}")
     })?;
     ensure(registry_path(wasm), || {
         format!("{WASM_FILE} holds no dependency path remapped from CARGO_HOME to cargo/")
     })
+}
+
+/// Whether `path` is one where rustc puts the standard library's sources or its dependencies'
+/// itself; never the `cargo/registry/src/` that the builder's own dependencies are remapped to.
+fn by_rustc(path: &str) -> bool {
+    let registry = path.strip_prefix(RUSTC_REGISTRY).and_then(|rest| {
+        let (hash, _) = rest.split_once('/')?;
+        let hex =
+            hash.len() == RUSTC_REGISTRY_HASH && hash.bytes().all(|byte| byte.is_ascii_hexdigit());
+        hex.then_some(())
+    });
+    registry.is_some()
+        || REMAPPED_BY_RUSTC
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
 }
 
 /// Where `needle` first occurs in `haystack`.
@@ -417,6 +429,17 @@ mod tests {
             b"\0/rustc/abc/library/core/src/str.rs\0x/home/a.rs\0/a/b.rsx\0/ab.c\0/abcdef.h\0";
         let paths = source_paths(wasm);
         assert_eq!(paths, ["/rustc/abc/library/core/src/str.rs", "/abcdef.h"]);
+        assert!(by_rustc("/rust/deps/dlmalloc-0.2.14/src/lib.rs"));
+        assert!(by_rustc(
+            "/cargo/registry/25cdd57fae9f0462/dlmalloc-0.2.14/src/lib.rs"
+        ));
+        assert!(!by_rustc(
+            "/cargo/registry/src/index-1/bip39-2.2.0/src/lib.rs"
+        ));
+        assert!(!by_rustc(
+            "/cargo/registry/25cdd57fae9f046/dlmalloc-0.2.14/src/lib.rs"
+        ));
+        assert!(!by_rustc("/home/a/dlmalloc.rs"));
         assert!(registry_path(
             b"\0cargo/registry/src/index-1/bip39-2.2.0/src/lib.rs"
         ));
