@@ -55,7 +55,7 @@ anstream = "=1.0.0"
 anstyle = "=1.0.14"
 clap = { version = "=4.6.10", features = ["derive"] }
 # Randomness for `mhfe password`, straight from the operating system.
-getrandom = "=0.4.3"
+getrandom = "=0.4.4"
 
 # The limits of protect.rs and the browser's session of its own in `mhfe serve`.
 # secret-protection-core reads the hidden input, the terminal's size and settings and the free
